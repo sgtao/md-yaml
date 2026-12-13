@@ -5,6 +5,7 @@ import sys
 
 from .document import Fail, UsageFail, decode, find, load, parse, read_bytes, toc_lines
 from .frontmatter import _front_print_only, _split_set, apply_sets
+from .helptext import DESCRIPTIONS, EXAMPLES, FLOW
 from .viewer import node_yaml, q, scalar_or_block, show, strip_blank
 
 
@@ -124,21 +125,28 @@ def _prog():
     return name if name == "md-yaml.py" else "md-yaml"
 
 
+def _call():
+    """使用例に書く、起動した呼び方。"""
+    return "python3 md-yaml.py" if _prog() == "md-yaml.py" else _prog()
+
+
 def build_parser(cmd):
-    """サブコマンドの引数の定義を作る。"""
-    p = argparse.ArgumentParser(prog=f"{_prog()} {cmd}", description=COMMANDS[cmd])
+    """サブコマンドの引数の定義と、ヘルプを作る。"""
+    p = argparse.ArgumentParser(
+        prog=f"{_prog()} {cmd}", formatter_class=argparse.RawDescriptionHelpFormatter,
+        description=f"{COMMANDS[cmd]}\n\n{DESCRIPTIONS[cmd]}", epilog=EXAMPLES[cmd].format(p=_call()))
     if cmd == "toc":
-        p.add_argument("files", nargs="+", metavar="FILE")
+        p.add_argument("files", nargs="+", metavar="FILE", help="Markdown のファイル")
     elif cmd == "view":
-        p.add_argument("file", metavar="FILE")
-        p.add_argument("ids", nargs="*", metavar="ID")
+        p.add_argument("file", metavar="FILE", help="Markdown のファイル")
+        p.add_argument("ids", nargs="*", metavar="ID", help="ID か見出し名")
     elif cmd == "front":
         p.add_argument("file", metavar="FILE", help="- で標準入力")
         p.add_argument("--set", action="append", metavar="項目=値", help="文字列の項目を追加・更新")
         p.add_argument("--set-list", action="append", metavar="項目=a,b", help="文字列の一覧の項目")
         p.add_argument("-i", dest="inplace", action="store_true", help="ファイルに書き込む")
     else:
-        p.add_argument("file", metavar="FILE")
+        p.add_argument("file", metavar="FILE", help="Markdown のファイル")
         p.add_argument("names", nargs="*", metavar="節", help="ID か見出し名。指定の順に出る")
         p.add_argument("--until", metavar="節", help="先頭からこの節の手前まで")
     return p
@@ -152,7 +160,10 @@ def main(argv=None):
         print(f"使い方: {_prog()} {{toc,view,show,front}} ...", file=out)
         for name, text in COMMANDS.items():
             print(f"  {name:5} {text}", file=out)
-        return 0 if out is sys.stdout else 2
+        if out is sys.stderr:
+            return 2
+        print(FLOW.format(p=_call()), end="")
+        return 0
     cmd = argv[0]
     a = build_parser(cmd).parse_intermixed_args(argv[1:])
     a.cmd = cmd
