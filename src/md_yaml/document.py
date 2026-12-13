@@ -1,28 +1,35 @@
 """文書の読み込み、見出しの解析、節の指定。"""
+import os
 import re
-import sys
 
 
 HEAD = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 ID_REF = re.compile(r"h([1-6])@(\d{4})")
-# 見出しの中の、YAML で危ない文字（制御文字・行区切り・BOM など）
+# YAML で危ない文字（制御文字・行区切り・BOM など）。これを含む文字列は \uXXXX の形で書き出す
 SPECIAL = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f\u00a0\ufeff]")
 
 
-class Fail(Exception):
+class MdYamlError(Exception):
+    """md-yaml の失敗。ライブラリとして呼んだときは、この型を捕まえる。"""
+
+
+class Fail(MdYamlError):
     """利用者に理由を伝えて終了コード 1 で止める失敗。"""
 
 
-class UsageFail(Exception):
+class UsageFail(MdYamlError):
     """引数の誤り（終了コード 2）。"""
 
 
 def content(line):
+    """行末の改行（CR・LF）を除いた中身を返す。"""
     return line.rstrip("\r\n")
 
 
 class Node:
+    """見出し 1 つと、その節の範囲。"""
+
     def __init__(self, nid, level, title, start, depth):
         self.nid = nid
         self.level = level
@@ -35,10 +42,13 @@ class Node:
 
     @property
     def id(self):
+        """節の ID（h<深さ>@<通し番号 4 桁>）。"""
         return f"h{self.level}@{self.nid:04d}"
 
 
 class Doc:
+    """読み込んだ文書。行と、front matter と、見出しの木を持つ。"""
+
     def __init__(self, path, lines):
         self.path = path
         self.lines = lines
@@ -95,37 +105,57 @@ class Doc:
                     break
 
     def preamble(self):
+        """front matter の後から、最初の見出しの手前までの行。"""
         stop = self.nodes[0].start if self.nodes else len(self.lines)
         return self.lines[self.fm_end:stop]
 
 
-def warn_if_not_md(path):
-    """拡張子が .md でないファイルは、警告だけ出して続ける（標準入力は対象外）。"""
-    if path != "-" and not path.lower().endswith(".md"):
-        print(f"md-yaml: 警告: {path} は拡張子が .md ではありません。Markdown ではないかもしれません", file=sys.stderr)
-
-
-def load(path):
-    try:
-        with open(path, "rb") as f:
-            data = f.read()
-    except OSError as e:
-        raise Fail(f"読めないファイル: {path}（{e.strerror}）")
-    warn_if_not_md(path)
-    try:
-        text = data.decode("utf-8")
-    except UnicodeDecodeError:
-        raise Fail(f"UTF-8 でないファイル: {path}")
-    if text.startswith("\ufeff"):
-        text = text[1:]
+def split_lines(text):
+    """文字列を、改行（LF）を残したまま行に分ける。"""
     parts = text.split("\n")
     lines = [p + "\n" for p in parts[:-1]]
     if parts[-1]:
         lines.append(parts[-1])
-    return Doc(path, lines)
+    return lines
+
+
+def read_bytes(path):
+    """ファイルをバイト列で読む。読めなければ Fail。"""
+    try:
+        with open(path, "rb") as f:
+            return f.read()
+    except OSError as e:
+        raise Fail(f"読めないファイル: {path}（{e.strerror}）")
+
+
+def decode(data, path):
+    """UTF-8 として読み、(先頭に BOM があったか, 行の list) を返す。BOM は行に含めない。"""
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise Fail(f"UTF-8 でないファイル: {path}")
+    bom = text.startswith("\ufeff")
+    if bom:
+        text = text[1:]
+    return bom, split_lines(text)
+
+
+def parse(path, data):
+    """読み込んだバイト列を解析して Doc にする。"""
+    return Doc(path, decode(data, path)[1])
+
+
+def load(path):
+    """ファイルを読んで Doc を返す。読めない・UTF-8 でないときは MdYamlError。
+
+    拡張子は確かめません（警告はコマンドの側で出します）。
+    """
+    path = os.fspath(path)
+    return parse(path, read_bytes(path))
 
 
 def flat(nodes):
+    """見出しの木を、文書の順に並べる。"""
     for n in nodes:
         yield n
         yield from flat(n.kids)
@@ -156,6 +186,7 @@ def find(doc, ref):
 # ---- toc ----
 
 def toc_lines(doc):
+    """toc の出力の行を作る。"""
     out = []
     for node in flat(doc.top):
         pad = "  " * node.depth

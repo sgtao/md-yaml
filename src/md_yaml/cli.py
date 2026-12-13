@@ -1,18 +1,31 @@
-"""引数、ヘルプ、各コマンド。"""
+"""引数、ヘルプ、各コマンド。標準出力と標準エラーに書くのは、この中だけ。"""
 import argparse
 import os
 import sys
 
-from .document import Fail, UsageFail, find, load, toc_lines, warn_if_not_md
-from .frontmatter import (_front_print_only, _qstr, _read_bytes_text, _set_item,
-                          _split_set)
-from .viewer import node_yaml, q, scalar_or_block, strip_blank
+from .document import Fail, UsageFail, decode, find, load, parse, read_bytes, toc_lines
+from .frontmatter import _front_print_only, _split_set, apply_sets
+from .viewer import node_yaml, q, scalar_or_block, show, strip_blank
+
+
+def _warn_if_not_md(path):
+    """拡張子が .md でないファイルは、警告だけ出して続ける（標準入力は対象外）。"""
+    if path != "-" and not path.lower().endswith(".md"):
+        print(f"md-yaml: 警告: {path} は拡張子が .md ではありません。Markdown ではないかもしれません", file=sys.stderr)
+
+
+def _open(path):
+    """コマンド用の読み込み。読めたら拡張子を確かめてから解析する。"""
+    data = read_bytes(path)
+    _warn_if_not_md(path)
+    return parse(path, data)
 
 
 def cmd_toc(a):
+    """ID 付きの見出し一覧を出す。"""
     out = []
     for path in a.files:
-        doc = load(path)
+        doc = _open(path)
         if len(a.files) > 1:
             out.append(path)
         out.extend(toc_lines(doc))
@@ -21,7 +34,8 @@ def cmd_toc(a):
 
 
 def cmd_view(a):
-    doc = load(a.file)
+    """front matter と見出しの入れ子を YAML で出す。"""
+    doc = _open(a.file)
     out = [f"file: {q(a.file)}"]
     if a.ids:
         nodes = [find(doc, r) for r in a.ids]
@@ -48,66 +62,43 @@ def cmd_view(a):
 
 
 def cmd_show(a):
+    """節の Markdown を、そのまま出す。"""
     if not a.names and a.until is None:
         print("md-yaml: 節か --until を指定する", file=sys.stderr)
         return 2
-    doc = load(a.file)
-    pieces = []
-    if a.until is not None:
-        u = find(doc, a.until)
-        pieces.append("".join(doc.lines[:u.start]))
-    for ref in a.names:
-        node = find(doc, ref)
-        pieces.append("".join(doc.lines[node.start:node.end]))
-    # 途中の部分が改行で終わらないときだけ、つなぎに改行を 1 つ足す
-    text = ""
-    for k, piece in enumerate(pieces):
-        text += piece
-        if k < len(pieces) - 1 and piece and not piece.endswith("\n"):
-            text += "\n"
-    if text and not text.endswith("\n"):
-        text += "\n"
-    sys.stdout.buffer.write(text.encode("utf-8"))
+    doc = _open(a.file)
+    sys.stdout.buffer.write(show(doc, *a.names, until=a.until).encode("utf-8"))
     return 0
 
 
 def cmd_front(a):
+    """front matter を見る、項目を追加・編集する。"""
     if a.file == "-" and a.inplace:
         raise UsageFail("標準入力（-）には -i を使えない")
-    if a.file == "-":
-        data = sys.stdin.buffer.read()
-        path = "-"
-    else:
-        path = a.file
-        try:
-            with open(path, "rb") as f:
-                data = f.read()
-        except OSError as e:
-            raise Fail(f"読めないファイル: {path}（{e.strerror}）")
-    warn_if_not_md(path)
-    bom, lines = _read_bytes_text(data, path)
-    sets = [("set", _split_set(s, "--set")) for s in (a.set or [])]
-    sets += [("list", _split_set(s, "--set-list")) for s in (a.set_list or [])]
+    path = a.file
+    data = sys.stdin.buffer.read() if path == "-" else read_bytes(path)
+    _warn_if_not_md(path)
+    bom, lines = decode(data, path)
+    sets = [_split_set(s, "--set") for s in (a.set or [])]
+    for key, value in (_split_set(s, "--set-list") for s in (a.set_list or [])):
+        sets.append((key, value.split(",") if value != "" else []))
     if not sets:
         sys.stdout.buffer.write(_front_print_only(lines).encode("utf-8"))
         return 0
-    new = lines
-    for kind, (key, value) in sets:
-        if kind == "set":
-            line_text = f"{key}: {_qstr(value)}"
-        else:
-            items = value.split(",") if value != "" else []
-            line_text = f"{key}: [" + ", ".join(_qstr(x) for x in items) + "]"
-        new = _set_item(new, key, line_text)
-    result = "".join(new)
+    result = "".join(apply_sets(lines, sets))
     if not a.inplace:
         sys.stdout.buffer.write(result.encode("utf-8"))
         return 0
     if result == "".join(lines):
         return 0  # 中身が同じなら書かない（更新時刻も変えない）
+    _write_atomic(path, (("\ufeff" if bom else "") + result).encode("utf-8"))
+    return 0
+
+
+def _write_atomic(path, out):
+    """権限と symlink を保って、同じフォルダの一時ファイル経由で書き換える。"""
     real = os.path.realpath(path)
     mode = os.stat(real).st_mode
-    out = (("\ufeff" if bom else "") + result).encode("utf-8")
     tmp = os.path.join(os.path.dirname(real), "." + os.path.basename(real) + ".md-yaml.tmp")
     try:
         with open(tmp, "wb") as f:
@@ -117,7 +108,6 @@ def cmd_front(a):
     finally:
         if os.path.exists(tmp):
             os.remove(tmp)
-    return 0
 
 
 COMMANDS = {
@@ -128,8 +118,15 @@ COMMANDS = {
 }
 
 
+def _prog():
+    """使い方の行に出す名前。md-yaml.py で起動したときだけ、その名前にする。"""
+    name = os.path.basename(sys.argv[0])
+    return name if name == "md-yaml.py" else "md-yaml"
+
+
 def build_parser(cmd):
-    p = argparse.ArgumentParser(prog=f"md-yaml.py {cmd}", description=COMMANDS[cmd])
+    """サブコマンドの引数の定義を作る。"""
+    p = argparse.ArgumentParser(prog=f"{_prog()} {cmd}", description=COMMANDS[cmd])
     if cmd == "toc":
         p.add_argument("files", nargs="+", metavar="FILE")
     elif cmd == "view":
@@ -148,10 +145,11 @@ def build_parser(cmd):
 
 
 def main(argv=None):
+    """コマンドを実行して、終了コードを返す。"""
     argv = sys.argv[1:] if argv is None else list(argv)
     if not argv or argv[0] not in COMMANDS:
         out = sys.stdout if argv and argv[0] in ("-h", "--help") else sys.stderr
-        print("使い方: md-yaml.py {toc,view,show,front} ...", file=out)
+        print(f"使い方: {_prog()} {{toc,view,show,front}} ...", file=out)
         for name, text in COMMANDS.items():
             print(f"  {name:5} {text}", file=out)
         return 0 if out is sys.stdout else 2
@@ -175,6 +173,7 @@ def main(argv=None):
 
 
 def run():
+    """md-yaml コマンドの入口。"""
     try:
         sys.exit(main())
     except BrokenPipeError:

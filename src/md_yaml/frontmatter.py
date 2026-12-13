@@ -1,39 +1,29 @@
-"""front matter の追加・更新。"""
+"""front matter の追加・更新。指定した項目の行だけを変え、ほかの行は変えない。"""
 import json
 import re
 
-from .document import SPECIAL, Fail, UsageFail, content
+from .document import SPECIAL, Fail, MdYamlError, UsageFail, content, split_lines
 
 
 KEY_OK = re.compile(r"^[^\s:#'\"\[\]{},&*!|>%@`]+$")
 
 
+def _check_key(key):
+    if not isinstance(key, str) or not KEY_OK.match(key):
+        raise UsageFail(f"項目名が使えない: {key!r}")
+
+
 def _split_set(raw, flag):
+    """コマンドの「項目=値」を、項目と値に分ける。"""
     if "=" not in raw:
         raise UsageFail(f"{flag} は 項目=値 の形で書く: {raw}")
     key, value = raw.split("=", 1)
-    if not KEY_OK.match(key):
-        raise UsageFail(f"項目名が使えない: {key!r}")
+    _check_key(key)
     return key, value
 
 
 def _qstr(s):
     return json.dumps(s, ensure_ascii=bool(SPECIAL.search(s)))
-
-
-def _read_bytes_text(data, path):
-    try:
-        text = data.decode("utf-8")
-    except UnicodeDecodeError:
-        raise Fail(f"UTF-8 でないファイル: {path}")
-    bom = text.startswith("\ufeff")
-    if bom:
-        text = text[1:]
-    parts = text.split("\n")
-    lines = [p + "\n" for p in parts[:-1]]
-    if parts[-1]:
-        lines.append(parts[-1])
-    return bom, lines
 
 
 def _fm_bounds(lines):
@@ -77,8 +67,47 @@ def _set_item(lines, key, line_text):
 
 
 def _front_print_only(lines):
+    """front matter の中身の行だけをつなげる。front matter がなければ空。"""
     bounds = _fm_bounds(lines)
     if bounds is None:
         return ""
     start, close = bounds
     return "".join(lines[start + 1:close])
+
+
+def apply_sets(lines, sets):
+    """(項目, 値) の並びを順に反映した行の list を返す。値は文字列か、文字列の list。"""
+    for key, value in sets:
+        if isinstance(value, str):
+            line_text = f"{key}: {_qstr(value)}"
+        else:
+            line_text = f"{key}: [" + ", ".join(_qstr(x) for x in value) + "]"
+        lines = _set_item(lines, key, line_text)
+    return lines
+
+
+def set_front(text, values=None, lists=None):
+    """front matter の項目を追加・更新した本文を返す。
+
+    values は {項目: 文字列}、lists は {項目: 文字列の list} です。values を先に反映します。
+    先頭の BOM と改行の種類は保ちます。指定がなければ text をそのまま返します。
+    使えない項目名、値の型の誤り、同じ項目が 2 つある front matter は MdYamlError。
+    """
+    if not isinstance(text, str):
+        raise MdYamlError("本文は文字列で渡す")
+    sets = []
+    for key, value in (values or {}).items():
+        _check_key(key)
+        if not isinstance(value, str):
+            raise UsageFail(f"項目 {key} の値は文字列で渡す")
+        sets.append((key, value))
+    for key, items in (lists or {}).items():
+        _check_key(key)
+        if not isinstance(items, (list, tuple)) or not all(isinstance(x, str) for x in items):
+            raise UsageFail(f"項目 {key} の値は文字列の list で渡す")
+        sets.append((key, list(items)))
+    if not sets:
+        return text
+    bom = text.startswith("\ufeff")
+    lines = split_lines(text[1:] if bom else text)
+    return ("\ufeff" if bom else "") + "".join(apply_sets(lines, sets))

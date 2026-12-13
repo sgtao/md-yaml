@@ -1,10 +1,11 @@
-"""view の YAML の書き出し。"""
+"""view の YAML の書き出しと、show の本文の切り出し。"""
 import json
 
-from .document import SPECIAL, content
+from .document import SPECIAL, UsageFail, content, find
 
 
 def scalar_or_block(key, lines, ind, out):
+    """本文を YAML に書き足す。危ない文字があれば 1 行の文字列、なければ |2- の塊にする。"""
     text = "\n".join(lines)
     if not text.strip():
         return
@@ -16,6 +17,7 @@ def scalar_or_block(key, lines, ind, out):
 
 
 def strip_blank(lines):
+    """行の中身だけにして、前後の空行を除く。"""
     ls = [content(x) for x in lines]
     while ls and not ls[0].strip():
         ls.pop(0)
@@ -25,10 +27,12 @@ def strip_blank(lines):
 
 
 def q(s):
+    """YAML に書ける、引用符つきの文字列にする。"""
     return json.dumps(s, ensure_ascii=bool(SPECIAL.search(s)))
 
 
 def node_yaml(doc, node, ind, out):
+    """節 1 つを、子の節まで含めて YAML の行にする。"""
     i = ind + "  "
     raw = doc.lines[node.start + 1:node.body_end]
     out.append(f"{ind}- id: {q(node.id)}")
@@ -42,3 +46,29 @@ def node_yaml(doc, node, ind, out):
         out.append(f"{i}sections:")
         for kid in node.kids:
             node_yaml(doc, kid, i + "  ", out)
+
+
+def show(doc, *names, until=None):
+    """節の Markdown を、そのまま文字列で返す。
+
+    names は ID か見出し名で、指定の順に並べます。until を指定すると、先頭からその節の手前までを
+    先に並べます。節も until もないとき、節が見つからないときは MdYamlError。
+    """
+    if not names and until is None:
+        raise UsageFail("節か until を指定する")
+    pieces = []
+    if until is not None:
+        u = find(doc, until)
+        pieces.append("".join(doc.lines[:u.start]))
+    for ref in names:
+        node = find(doc, ref)
+        pieces.append("".join(doc.lines[node.start:node.end]))
+    # 途中の部分が改行で終わらないときだけ、つなぎに改行を 1 つ足す
+    text = ""
+    for k, piece in enumerate(pieces):
+        text += piece
+        if k < len(pieces) - 1 and piece and not piece.endswith("\n"):
+            text += "\n"
+    if text and not text.endswith("\n"):
+        text += "\n"
+    return text

@@ -36,16 +36,17 @@ h1@0001 md-yaml (L1)
   h2@0003 使い方 (L10)
   h2@0004 使用例 (L26)
     h3@0005 見出しの一覧を見る (L30)
-    h3@0006 1 つの節を抜き出す (L51)
-    h3@0007 先頭から 1 つの節の手前まで出す (L60)
-    h3@0008 節を YAML で見る (L70)
-    h3@0009 front matter を足した結果を確かめる (L90)
-    h3@0010 節を組み合わせて 1 つのファイルにする (L111)
-  h2@0011 決まり (L120)
-  h2@0012 終了コード (L129)
-  h2@0013 検査 (L137)
-  h2@0014 制限 (L148)
-  h2@0015 ライセンス (L154)
+    h3@0006 1 つの節を抜き出す (L52)
+    h3@0007 先頭から 1 つの節の手前まで出す (L61)
+    h3@0008 節を YAML で見る (L71)
+    h3@0009 front matter を足した結果を確かめる (L91)
+    h3@0010 節を組み合わせて 1 つのファイルにする (L112)
+  h2@0011 決まり (L121)
+  h2@0012 終了コード (L130)
+  h2@0013 検査 (L138)
+  h2@0014 制限 (L149)
+  h2@0015 ライブラリとして使う (L155)
+  h2@0016 ライセンス (L175)
 ```
 
 ### 1 つの節を抜き出す
@@ -78,7 +79,7 @@ sections:
   - id: "h2@0014"
     level: 2
     title: "制限"
-    line: 148
+    line: 149
     lines: 5
     chars: 146
     body: |2-
@@ -150,6 +151,26 @@ python3 -m unittest discover -s tests
 - `front` が扱うのは、文字列の項目と、文字列の一覧だけです。入れ子の項目は扱えません。`--set-list` の要素に `,` は含められません。
 - `show` と `view` は、ファイル 1 つに対して使います。
 - 項目の削除、節の移動・書き換え、目次の生成はできません。
+
+## ライブラリとして使う
+
+`load`・`toc`・`show`・`set_front`・`MdYamlError` の 5 つを import して使えます。ライブラリの呼び出しは標準出力と標準エラーに何も書かず、失敗は `MdYamlError` になります。このフォルダで `uv run python 例.py`（または `PYTHONPATH=src python3 例.py`）で動きます。
+
+```python
+from md_yaml import load, toc, show, set_front, MdYamlError
+
+doc = load("README.md")                  # 文書を読む
+print("\n".join(toc(doc)[:3]))           # 見出しの一覧（行の list）
+print(show(doc, "必要なもの"), end="")    # 節の Markdown（str）
+print(set_front("# メモ\n", values={"title": "x"}, lists={"tags": ["a"]}), end="")
+
+try:
+    show(doc, "ない節")
+except MdYamlError as e:
+    print(f"失敗: {e}")
+```
+
+`show` は `show(doc, "節", "h2@0003", until="節")` のように、ID か見出し名を並べて指定します。`set_front` は、書き換えた本文を返すだけで、ファイルは書きません。
 
 ## ライセンス
 
