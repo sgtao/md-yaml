@@ -1,7 +1,6 @@
 """view の YAML の書き出しと、show の本文の切り出し。"""
-import json
-
-from .document import SPECIAL, Doc, UsageFail, content, find
+from .document import Doc, UsageFail, content, find
+from .yamltext import SPECIAL, quote as q
 
 
 def scalar_or_block(key, lines, ind, out):
@@ -10,7 +9,7 @@ def scalar_or_block(key, lines, ind, out):
     if not text.strip():
         return
     if SPECIAL.search(text):
-        out.append(f"{ind}{key}: {json.dumps(text, ensure_ascii=bool(SPECIAL.search(text)))}")
+        out.append(f"{ind}{key}: {q(text)}")
         return
     out.append(f"{ind}{key}: |2-")
     out.extend((ind + "  " + x) if x else "" for x in text.split("\n"))
@@ -24,11 +23,6 @@ def strip_blank(lines):
     while ls and not ls[-1].strip():
         ls.pop()
     return ls
-
-
-def q(s):
-    """YAML に書ける、引用符つきの文字列にする。"""
-    return json.dumps(s, ensure_ascii=bool(SPECIAL.search(s)))
 
 
 def node_yaml(doc, node, ind, out):

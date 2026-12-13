@@ -1,12 +1,11 @@
 """front matter の追加・更新。指定した項目の行だけを変え、ほかの行は変えない。"""
-import json
 import re
 
-from .document import SPECIAL, Fail, MdYamlError, UsageFail, content, split_lines
+from .document import Fail, MdYamlError, UsageFail, content, split_lines
+from .valuespan import is_item, value_end
+from .yamltext import SPECIAL, SURROGATE, quote
 
 
-# YAML に書けない文字（サロゲートと U+FFFE・U+FFFF）
-UNWRITABLE = re.compile("[\\ud800-\\udfff\\ufffe\\uffff]")
 KEY_OK = re.compile(r"^[^\s:#'\"\[\]{},&*!|>%@`]+$")
 
 
@@ -18,7 +17,7 @@ def _check_key(key):
 def _check_library_key(key):
     """set_front の項目名の検査。改行、制御文字、BOM、YAML に書けない文字も断る（--set の検査は変えない）。"""
     _check_key(key)
-    if not KEY_OK.fullmatch(key) or SPECIAL.search(key) or UNWRITABLE.search(key):
+    if not KEY_OK.fullmatch(key) or SPECIAL.search(key):
         raise UsageFail(f"項目名が使えない: {key!r}")
 
 
@@ -31,10 +30,6 @@ def _split_set(raw, flag):
     return key, value
 
 
-def _qstr(s):
-    return json.dumps(s, ensure_ascii=bool(SPECIAL.search(s)))
-
-
 def _fm_bounds(lines):
     """front matter の（開始の添字、閉じの添字）。なければ None。"""
     if lines and content(lines[0]) == "---":
@@ -45,8 +40,9 @@ def _fm_bounds(lines):
 
 
 def _set_item(lines, key, line_text):
-    """front matter の先頭の階層の項目 key を、line_text に置き換える。
-    無ければ front matter の最後に足す。front matter が無ければ作る。"""
+    """front matter の先頭の階層の項目 key を、値の終わりの行まで line_text に置き換える。
+    値の中にあった行頭のコメントは、後ろに残す。項目が無ければ front matter の最後に足し、
+    front matter が無ければ作る。"""
     nl = "\r\n" if lines and lines[0].endswith("\r\n") else "\n"
     text = line_text + nl
     bounds = _fm_bounds(lines)
@@ -54,25 +50,23 @@ def _set_item(lines, key, line_text):
         return ["---" + nl, text, "---" + nl] + lines
     start, close = bounds
     pat = re.compile(r"^" + re.escape(key) + r":(?:[ \t]|$)")
-    hits = [i for i in range(start + 1, close) if pat.match(content(lines[i]))]
+    contents = [content(x) for x in lines]
+    hits = []
+    i = start + 1
+    while i < close:
+        if not is_item(contents[i]):
+            i += 1
+            continue
+        last, comments = value_end(contents, i, close)
+        if pat.match(contents[i]):
+            hits.append((i, last, comments))
+        i = last + 1
     if len(hits) > 1:
         raise Fail(f"項目 {key} が front matter に {len(hits)} 件ある")
     if not hits:
         return lines[:close] + [text] + lines[close:]
-    i = hits[0]
-    last = i
-    j = i + 1
-    while j < close:
-        c = content(lines[j])
-        if not c.strip():
-            j += 1
-            continue
-        if c[0] in " \t" or c.startswith("-"):
-            last = j
-            j += 1
-            continue
-        break
-    return lines[:i] + [text] + lines[last + 1:]
+    i, last, comments = hits[0]
+    return lines[:i] + [text] + [lines[j] for j in comments] + lines[last + 1:]
 
 
 def _front_print_only(lines):
@@ -88,9 +82,9 @@ def apply_sets(lines, sets):
     """(項目, 値) の並びを順に反映した行の list を返す。値は文字列か、文字列の list。"""
     for key, value in sets:
         if isinstance(value, str):
-            line_text = f"{key}: {_qstr(value)}"
+            line_text = f"{key}: {quote(value)}"
         else:
-            line_text = f"{key}: [" + ", ".join(_qstr(x) for x in value) + "]"
+            line_text = f"{key}: [" + ", ".join(quote(x) for x in value) + "]"
         lines = _set_item(lines, key, line_text)
     return lines
 
@@ -110,13 +104,14 @@ def set_front(text, values=None, lists=None):
     sets = []
     for key, value in (values or {}).items():
         _check_library_key(key)
-        if not isinstance(value, str):
-            raise UsageFail(f"項目 {key} の値は文字列で渡す")
+        if not isinstance(value, str) or SURROGATE.search(value):
+            raise UsageFail(f"項目 {key} の値は、UTF-8 で書ける文字列で渡す")
         sets.append((key, value))
     for key, items in (lists or {}).items():
         _check_library_key(key)
-        if not isinstance(items, (list, tuple)) or not all(isinstance(x, str) for x in items):
-            raise UsageFail(f"項目 {key} の値は文字列の list で渡す")
+        if (not isinstance(items, (list, tuple))
+                or not all(isinstance(x, str) and not SURROGATE.search(x) for x in items)):
+            raise UsageFail(f"項目 {key} の値は、UTF-8 で書ける文字列の list で渡す")
         sets.append((key, list(items)))
     if not sets:
         return text
