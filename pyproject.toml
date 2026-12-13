@@ -9,6 +9,7 @@ description = "Markdown の見出し構成を YAML で見て、節を ID か見�
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
+license-files = ["LICENSE"]
 dependencies = []
 
 [project.scripts]
