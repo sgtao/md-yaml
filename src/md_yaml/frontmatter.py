@@ -5,6 +5,8 @@ import re
 from .document import SPECIAL, Fail, MdYamlError, UsageFail, content, split_lines
 
 
+# YAML に書けない文字（サロゲートと U+FFFE・U+FFFF）
+UNWRITABLE = re.compile("[\\ud800-\\udfff\\ufffe\\uffff]")
 KEY_OK = re.compile(r"^[^\s:#'\"\[\]{},&*!|>%@`]+$")
 
 
@@ -14,9 +16,9 @@ def _check_key(key):
 
 
 def _check_library_key(key):
-    """set_front の項目名の検査。改行と、目に見えない文字も断る（コマンドの --set の検査は変えない）。"""
+    """set_front の項目名の検査。改行、制御文字、BOM、YAML に書けない文字も断る（--set の検査は変えない）。"""
     _check_key(key)
-    if not KEY_OK.fullmatch(key) or SPECIAL.search(key):
+    if not KEY_OK.fullmatch(key) or SPECIAL.search(key) or UNWRITABLE.search(key):
         raise UsageFail(f"項目名が使えない: {key!r}")
 
 

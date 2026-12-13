@@ -112,7 +112,7 @@ class Api(TempDir):
                 call()
 
     def test_keys_that_would_break_front_matter_are_rejected(self):
-        for code in (10, 13, 0, 1, 8, 27, 127, 0x84, 0x85, 0xA0, 0x2028, 0xFEFF):
+        for code in (10, 13, 0, 1, 8, 27, 127, 0x84, 0x85, 0xA0, 0x2028, 0xFEFF, 0xD800, 0xDFFF, 0xFFFE, 0xFFFF):
             for key in ("k" + chr(code), chr(code) + "k", "k" + chr(code) + "j"):
                 for kwargs in ({"values": {key: "v"}}, {"lists": {key: ["v"]}}):
                     with self.subTest(key=ascii(key), kind=list(kwargs)[0]), self.assertRaises(MdYamlError):
