@@ -8,6 +8,7 @@ from .document import Fail, UsageFail, decode, find, load, parse, read_bytes, to
 from .frontmatter import _front_print_only, _split_set, apply_sets
 from .helptext import DESCRIPTIONS, EXAMPLES, FLOW
 from .viewer import node_yaml, q, scalar_or_block, show, strip_blank
+from .yamltext import indent_after_breaks
 
 
 def _warn_if_not_md(path):
@@ -51,7 +52,7 @@ def cmd_view(a):
             out.append("front_matter: {}")
         else:
             out.append("front_matter:")
-            out.extend("  " + x for x in doc.fm)
+            out.extend("  " + indent_after_breaks(x, "  ") for x in doc.fm)
         scalar_or_block("preamble", strip_blank(doc.preamble()), "", out)
         if doc.top:
             out.append("sections:")

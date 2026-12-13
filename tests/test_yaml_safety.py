@@ -108,6 +108,27 @@ class DangerousCharacters(TempDir):
         out = self.run_tool("view", path)
         self.assertIn('title: "章' + chr(92) + "u00a0" + EMOJI + '"', out)
 
+    def test_view_keeps_front_matter_with_other_line_breaks(self):
+        """U+2028・U+2029・U+0085 を含む front matter は、view でも同じ内容に読める。"""
+        for code in (0x2028, 0x2029, 0x85):
+            c = chr(code)
+            for label, fm in (("塊", "k: |\n  a" + c + "  b\n"), ("行区切り", "a: 1" + c + "b: 2\n"),
+                              ("コメント", "# a" + c + "# b\nk: 1\n"), ("引用符", 'k: "a' + c + 'b"\n')):
+                with self.subTest(code=hex(code), label=label):
+                    path = self.write("---\n" + fm + "---\n# x\n")
+                    before, view = load_all([fm, self.run_tool("view", path)])
+                    self.assertIn("ok", before, before)
+                    self.assertEqual(view.get("ok", {}).get("front_matter"), before["ok"], view)
+
+    def test_command_does_not_write_values_that_are_not_utf8(self):
+        path = self.write("---\nk: 1\n---\n")
+        for flag in ("--set", "--set-list"):
+            args = [sys.executable, TOOL, "front", path, flag, b"k=a\xffb", "-i"]
+            p = subprocess.run(args, cwd=self.dir, capture_output=True)
+            self.assertNotEqual(p.returncode, 0, flag)
+            with open(path, "rb") as f:
+                self.assertEqual(f.read(), b"---\nk: 1\n---\n", flag)
+
     def test_library_rejects_surrogates_in_values(self):
         for kwargs in ({"values": {"k": chr(0xD800)}}, {"lists": {"k": [chr(0xDFFF)]}}):
             with self.subTest(kwargs=ascii(kwargs)), self.assertRaises(MdYamlError):
@@ -136,6 +157,14 @@ FORMS = {
     "後ろのコメントに引用符": ' v # "open',
     "後ろのコメントに括弧": " [a] # [",
     "入れ子の一覧": "\n  - [a,\nb]\n  - - 'c\nd'",
+    "次の行の素の値の途中に引用符": "\n  Hits from the\n  '90s and more",
+    "次の行の素の値の途中に括弧": "\n  see\n  [1 and\n  \"x",
+    "次の行の塊": "\n  |\n  '90s\n  [x",
+    "入れ子の下の素の値": "\n  sub:\n    Hits\n    '90s",
+    "- だけの行の次の引用符": "\n-\n  \"a\nb\"\n-\n  [c,\nd]",
+    "[ ] の中のタグの後の引用符": " [!!str \"a]\",\nb]",
+    "[ ] の中のアンカーの後の引用符": " [&q 'a]',\nb]",
+    "コメントと字下げしたコメント": " v\n# section\n  # detail",
 }
 
 
@@ -171,6 +200,14 @@ class MultiLineValues(TempDir):
                 expected = dict(before["ok"], **{key: ["n", "m"] if key == "w" else "new"})
                 self.assertEqual(after.get("ok"), expected, after)
 
+    def test_later_quotes_do_not_swallow_keys(self):
+        tail = "tags: [music]\nauthor: O'Brien\nnote: 'it''s'\nsay: \"x\"\n"
+        for label, form in FORMS.items():
+            with self.subTest(form=label):
+                doc = "---\nk:" + form + "\n" + tail + "---\n"
+                before, after = load_all([fm_of(doc), fm_of(set_front(doc, values={"k": "new"}))])
+                self.assertEqual(after.get("ok"), dict(before["ok"], k="new"), after)
+
     def test_command_and_inplace(self):
         for label in ("一覧の途中の行頭コメント", "2 行の [ ]", "行頭に続く二重引用符"):
             with self.subTest(form=label):
@@ -188,6 +225,31 @@ class MultiLineValues(TempDir):
     def test_comment_lines_inside_the_old_value_are_kept(self):
         out = set_front("---\nk:\n  - a\n# memo\n  - b\nz: 1\n---\n", values={"k": "new"})
         self.assertEqual(out, '---\nk: "new"\n# memo\nz: 1\n---\n')
+
+    def test_comments_that_stayed_before_still_stay(self):
+        out = set_front("---\nk: v\n# section\n  # detail\nz: 1\n---\n", values={"k": "new"})
+        self.assertEqual(out, '---\nk: "new"\n# section\n  # detail\nz: 1\n---\n')
+
+    def test_broken_values_do_not_take_later_keys(self):
+        """閉じていない引用符や括弧を直すときに、後ろの項目を巻き込まない。"""
+        tails = ['z: 1\nw: "x"\n', "z: 1\nw: it's\n", "z: 1\nw: [x]\n", "z: 1\nw: a: b]\n"]
+        for head in ('title: "abc', "title: 'tis the season", "title: [a,", "title: {a: 1,"):
+            for tail in tails:
+                with self.subTest(head=head, tail=tail):
+                    out = set_front("---\n" + head + "\n" + tail + "---\n", values={"title": "new"})
+                    self.assertEqual(out, '---\ntitle: "new"\n' + tail + "---\n")
+
+    def test_mismatched_brackets_do_not_take_later_keys(self):
+        for head, tail in (("title: {a: 1,", "z: a]\nw: 2\n"), ("title: [a,", "z: a}\nw: 2\n")):
+            with self.subTest(head=head):
+                out = set_front("---\n" + head + "\n" + tail + "---\n", values={"title": "new"})
+                self.assertEqual(out, '---\ntitle: "new"\n' + tail + "---\n")
+
+    def test_clean_looking_quote_in_a_plain_value(self):
+        """素の値の中の引用符が、後ろの行できれいに閉じて見える形。"""
+        doc = '---\nk: abc\n  "def\nz: 1\nw: x"\n---\n'
+        before, after = load_all([fm_of(doc), fm_of(set_front(doc, values={"k": "new"}))])
+        self.assertEqual(after.get("ok"), dict(before["ok"], k="new"), after)
 
     def test_quote_inside_a_plain_value_does_not_reach_later_keys(self):
         doc = '---\nk: abc\n  "def\nz: "x"\nw: |\n  [\nv: "]"\n---\n'

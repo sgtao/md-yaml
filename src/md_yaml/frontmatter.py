@@ -17,7 +17,7 @@ def _check_key(key):
 def _check_library_key(key):
     """set_front の項目名の検査。改行、制御文字、BOM、YAML に書けない文字も断る（--set の検査は変えない）。"""
     _check_key(key)
-    if not KEY_OK.fullmatch(key) or SPECIAL.search(key):
+    if not KEY_OK.fullmatch(key) or SPECIAL.search(key) or SURROGATE.search(key):
         raise UsageFail(f"項目名が使えない: {key!r}")
 
 
