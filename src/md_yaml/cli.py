@@ -1,6 +1,7 @@
 """引数、ヘルプ、各コマンド。標準出力と標準エラーに書くのは、この中だけ。"""
 import argparse
 import os
+import re
 import sys
 
 from .document import Fail, UsageFail, decode, find, load, parse, read_bytes, toc_lines
@@ -126,8 +127,13 @@ def _prog():
 
 
 def _call():
-    """使用例に書く、起動した呼び方。"""
-    return "python3 md-yaml.py" if _prog() == "md-yaml.py" else _prog()
+    """使用例に書く、起動した呼び方。md-yaml.py は、打ったパスのまま出す。"""
+    if _prog() != "md-yaml.py":
+        return _prog()
+    path = sys.argv[0]
+    if re.search(r"[^\w@%+=:,./-]", path, re.ASCII):
+        path = "'" + path.replace("'", "'\"'\"'") + "'"
+    return f"python3 {path}"
 
 
 def build_parser(cmd):
@@ -141,9 +147,9 @@ def build_parser(cmd):
         p.add_argument("file", metavar="FILE", help="Markdown のファイル")
         p.add_argument("ids", nargs="*", metavar="ID", help="ID か見出し名")
     elif cmd == "front":
-        p.add_argument("file", metavar="FILE", help="- で標準入力")
-        p.add_argument("--set", action="append", metavar="項目=値", help="文字列の項目を追加・更新")
-        p.add_argument("--set-list", action="append", metavar="項目=a,b", help="文字列の一覧の項目")
+        p.add_argument("file", metavar="FILE", help="Markdown のファイル（- で標準入力）")
+        p.add_argument("--set", action="append", metavar="項目=値", help="文字列の項目を追加・更新。値に空白があるときは引用符で囲みます")
+        p.add_argument("--set-list", action="append", metavar="項目=a,b", help="文字列の一覧の項目。要素に , は含められません")
         p.add_argument("-i", dest="inplace", action="store_true", help="ファイルに書き込む")
     else:
         p.add_argument("file", metavar="FILE", help="Markdown のファイル")
