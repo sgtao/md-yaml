@@ -1,7 +1,7 @@
 """view の YAML の書き出しと、show の本文の切り出し。"""
 import json
 
-from .document import SPECIAL, UsageFail, content, find
+from .document import SPECIAL, Doc, UsageFail, content, find
 
 
 def scalar_or_block(key, lines, ind, out):
@@ -54,6 +54,10 @@ def show(doc, *names, until=None):
     names は ID か見出し名で、指定の順に並べます。until を指定すると、先頭からその節の手前までを
     先に並べます。節も until もないとき、節が見つからないときは MdYamlError。
     """
+    if not isinstance(doc, Doc):
+        raise UsageFail("doc は load で読んだ文書を渡す")
+    if not all(isinstance(r, str) for r in names) or not (until is None or isinstance(until, str)):
+        raise UsageFail("節と until は、ID か見出し名の文字列で渡す")
     if not names and until is None:
         raise UsageFail("節か until を指定する")
     pieces = []

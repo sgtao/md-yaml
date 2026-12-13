@@ -6,7 +6,8 @@ import re
 HEAD = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 ID_REF = re.compile(r"h([1-6])@(\d{4})")
-# YAML で危ない文字（制御文字・行区切り・BOM など）。これを含む文字列は \uXXXX の形で書き出す
+# YAML で危ない文字（制御文字・U+00A0・BOM。U+2028・U+2029 は含まない）。
+# これを含む文字列は、ASCII でない文字をすべて \uXXXX の形にして書き出す
 SPECIAL = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f\u00a0\ufeff]")
 
 
@@ -150,8 +151,12 @@ def load(path):
 
     拡張子は確かめません（警告はコマンドの側で出します）。
     """
-    path = os.fspath(path)
-    return parse(path, read_bytes(path))
+    try:
+        path = os.fspath(path)
+        data = read_bytes(path)
+    except (TypeError, ValueError) as e:
+        raise UsageFail(f"ファイル名が使えない: {path!r}（{e}）")
+    return parse(path, data)
 
 
 def flat(nodes):

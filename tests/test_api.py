@@ -57,6 +57,8 @@ class Api(TempDir):
             args = ["show", path, *names] + (["--until", until] if until else [])
             expected = run([TOOL, *args], self.dir).stdout.decode("utf-8")
             self.assertEqual(show(load(path), *names, until=until), expected, args)
+        self.assertEqual(show(load(path), "節"), "## 節\n\n中身\n\n")
+        self.assertEqual(show(load(path), until="節"), DOC[:DOC.index("## 節")])
 
     def test_set_front_matches_command(self):
         for text in (DOC, DOC.replace("\n", "\r\n"), "# 見出しだけ\n", ""):
@@ -64,6 +66,8 @@ class Api(TempDir):
             expected = run([TOOL, "front", path, "--set", "title=x", "--set-list", "tags=a,b"],
                            self.dir).stdout.decode("utf-8")
             self.assertEqual(set_front(text, values={"title": "x"}, lists={"tags": ["a", "b"]}), expected)
+        self.assertEqual(set_front("# a\n", values={"title": "x"}, lists={"tags": ["a", "b"]}),
+                         '---\ntitle: "x"\ntags: ["a", "b"]\n---\n# a\n')
 
     def test_set_front_keeps_bom_and_accepts_nothing_to_set(self):
         self.assertEqual(set_front("\ufeff# a\n", values={"k": "v"}), '\ufeff---\nk: "v"\n---\n# a\n')
@@ -86,16 +90,50 @@ class Api(TempDir):
             with self.subTest(label=label), self.assertRaises(MdYamlError):
                 call()
 
+    def test_wrong_types_are_md_yaml_error(self):
+        doc = load(self.write("a.md", DOC))
+        cases = {
+            "load(None)": lambda: load(None),
+            "load(数)": lambda: load(123),
+            "load(NUL を含む名前)": lambda: load("a" + chr(0) + "b"),
+            "toc(文字列)": lambda: toc("a.txt"),
+            "toc(None)": lambda: toc(None),
+            "show(文字列)": lambda: show("a.txt", "節"),
+            "show の節が数": lambda: show(doc, 1),
+            "show の節が list": lambda: show(doc, ["節"]),
+            "show の until が数": lambda: show(doc, until=1),
+            "values が文字列": lambda: set_front(DOC, values="k=v"),
+            "values が list": lambda: set_front(DOC, values=[]),
+            "lists が list": lambda: set_front(DOC, lists=["tags"]),
+            "項目名が数": lambda: set_front(DOC, values={1: "x"}),
+        }
+        for label, call in cases.items():
+            with self.subTest(label=label), self.assertRaises(MdYamlError):
+                call()
+
+    def test_keys_that_would_break_front_matter_are_rejected(self):
+        for code in (10, 13, 0, 1, 8, 27, 127, 0x84, 0x85, 0xA0, 0x2028, 0xFEFF):
+            for key in ("k" + chr(code), chr(code) + "k", "k" + chr(code) + "j"):
+                for kwargs in ({"values": {key: "v"}}, {"lists": {key: ["v"]}}):
+                    with self.subTest(key=ascii(key), kind=list(kwargs)[0]), self.assertRaises(MdYamlError):
+                        set_front("# x\n", **kwargs)
+        for key in ("k", "title_2", "項目", "a.b-c", "k$"):
+            self.assertIn(key + ': "v"', set_front("# x\n", values={key: "v"}))
+
 
 class Quiet(TempDir):
     def test_library_writes_nothing(self):
         """拡張子が .md でないファイルでも、失敗でも、標準出力と標準エラーは空。"""
         self.write("a.txt", DOC)
+        self.write("b.md", b"\xff\xfe\x00")
         code = (
             "from md_yaml import *\n"
             "d = load('a.txt'); toc(d); show(d, '節'); set_front(open('a.txt', encoding='utf-8').read(), values={'k': 'v'})\n"
-            "for f in (lambda: load('none'), lambda: show(d, 'x')):\n"
-            "    try:\n        f()\n    except MdYamlError:\n        pass\n"
+            "dup = '---' + chr(10) + 'k: 1' + chr(10) + 'k: 2' + chr(10) + '---' + chr(10)\n"
+            "for f in (lambda: load('none'), lambda: load('b.md'), lambda: load(None), lambda: show(d, 'x'),\n"
+            "          lambda: set_front(dup, values={'k': 'v'}), lambda: set_front('', values={'a b': 'v'})):\n"
+            "    try:\n        f()\n    except MdYamlError:\n        continue\n"
+            "    raise SystemExit(3)\n"
         )
         p = run(["-c", code], self.dir)
         self.assertEqual((p.returncode, p.stdout, p.stderr), (0, b"", b""))
@@ -127,6 +165,7 @@ class Readme(unittest.TestCase):
             self.assertIn(name, blocks[0])
         p = run(["-c", blocks[0]], ROOT)
         self.assertEqual((p.returncode, p.stderr), (0, b""), p.stderr.decode("utf-8", "replace"))
+        self.assertIn("失敗: 節が見つからない: ない節", p.stdout.decode("utf-8"))
 
 
 class Package(unittest.TestCase):

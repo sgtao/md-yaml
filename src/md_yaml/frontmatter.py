@@ -13,6 +13,13 @@ def _check_key(key):
         raise UsageFail(f"項目名が使えない: {key!r}")
 
 
+def _check_library_key(key):
+    """set_front の項目名の検査。改行と、目に見えない文字も断る（コマンドの --set の検査は変えない）。"""
+    _check_key(key)
+    if not KEY_OK.fullmatch(key) or SPECIAL.search(key):
+        raise UsageFail(f"項目名が使えない: {key!r}")
+
+
 def _split_set(raw, flag):
     """コマンドの「項目=値」を、項目と値に分ける。"""
     if "=" not in raw:
@@ -95,14 +102,17 @@ def set_front(text, values=None, lists=None):
     """
     if not isinstance(text, str):
         raise MdYamlError("本文は文字列で渡す")
+    for name, arg in (("values", values), ("lists", lists)):
+        if arg is not None and not callable(getattr(arg, "items", None)):
+            raise UsageFail(f"{name} は dict で渡す")
     sets = []
     for key, value in (values or {}).items():
-        _check_key(key)
+        _check_library_key(key)
         if not isinstance(value, str):
             raise UsageFail(f"項目 {key} の値は文字列で渡す")
         sets.append((key, value))
     for key, items in (lists or {}).items():
-        _check_key(key)
+        _check_library_key(key)
         if not isinstance(items, (list, tuple)) or not all(isinstance(x, str) for x in items):
             raise UsageFail(f"項目 {key} の値は文字列の list で渡す")
         sets.append((key, list(items)))
