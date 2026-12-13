@@ -3,6 +3,7 @@
 見本は、乱数のシードを固定して作る（同じ見本で何度でも再現できる）。架空の本文だけ。
 実行：python3 -m unittest discover -s tests
 """
+import glob
 import os
 import random
 import re
@@ -15,6 +16,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOL = os.path.join(HERE, "..", "md-yaml.py")
+PACKAGE = os.path.join(HERE, "..", "src", "md_yaml")
 LIMIT = 2.0
 # 標準ライブラリだけ（Python 3.9 の標準の一覧）
 STDLIB_OK = {"argparse", "json", "os", "re", "sys"}
@@ -80,11 +82,15 @@ class Speed(unittest.TestCase):
 
 class Stdlib(unittest.TestCase):
     def test_only_standard_library_is_imported(self):
-        with open(TOOL, encoding="utf-8") as f:
-            src = f.read()
+        sources = sorted(glob.glob(os.path.join(PACKAGE, "*.py")))
+        self.assertTrue(sources, "src/md_yaml に .py がない")
         mods = set()
-        for m in re.finditer(r"^(?:import|from)\s+([A-Za-z_][\w]*)", src, re.M):
-            mods.add(m.group(1))
+        for path in [TOOL, *sources]:
+            with open(path, encoding="utf-8") as f:
+                src = f.read()
+            for m in re.finditer(r"^(?:import|from)\s+([A-Za-z_][\w]*)", src, re.M):
+                mods.add(m.group(1))
+        mods.discard("md_yaml")  # 自分のパッケージ
         self.assertTrue(mods <= STDLIB_OK, f"標準以外の import: {mods - STDLIB_OK}")
 
 
