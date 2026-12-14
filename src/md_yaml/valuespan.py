@@ -102,8 +102,8 @@ class _Scan:
 
     def _closed(self, rest):
         """値を閉じた後の残りを調べる。"""
-        rest = rest.lstrip(" \t")
-        if rest and not rest.startswith("#"):
+        tail = rest.lstrip(" \t")
+        if tail and not (tail.startswith("#") and tail != rest):  # コメントの # は、前に空白が要る
             self.broken = True
 
 

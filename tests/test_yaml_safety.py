@@ -251,6 +251,19 @@ class MultiLineValues(TempDir):
         before, after = load_all([fm_of(doc), fm_of(set_front(doc, values={"k": "new"}))])
         self.assertEqual(after.get("ok"), dict(before["ok"], k="new"), after)
 
+    def test_hash_right_after_a_quote_is_not_a_comment(self):
+        """閉じ忘れの直しで、後ろの "#fff" の引用符を閉じと取り違えない。"""
+        for tail in ('z: 1\ncolor: "#fff"\nw: 2\n', "z: 1\ntag: '#a'\nw: 2\n"):
+            head = 'title: "abc' if '"' in tail else "title: 'abc"
+            with self.subTest(tail=tail):
+                out = set_front("---\n" + head + "\n" + tail + "---\n", values={"title": "new"})
+                self.assertEqual(out, '---\ntitle: "new"\n' + tail + "---\n")
+
+    def test_next_line_plain_value_with_quotes_keeps_later_keys(self):
+        doc = "---\ntitle:\n  Music of the\n  '90s\nauthor: ann\nbest: the Smiths'\n---\n"
+        before, after = load_all([fm_of(doc), fm_of(set_front(doc, values={"title": "new"}))])
+        self.assertEqual(after.get("ok"), dict(before["ok"], title="new"), after)
+
     def test_quote_inside_a_plain_value_does_not_reach_later_keys(self):
         doc = '---\nk: abc\n  "def\nz: "x"\nw: |\n  [\nv: "]"\n---\n'
         for key in ("k", "z", "w", "v"):
