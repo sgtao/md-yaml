@@ -4,7 +4,7 @@
 
 ### 追加
 
-- `uv run md-yaml`・`uvx`・`uv tool install` で起動できるパッケージ（`src/md_yaml/`、`pyproject.toml`）。実行時の追加パッケージはありません。`python3 md-yaml.py` も引き続き使えます。
+- `uv run md-yaml`・`uvx`・`uv tool install` で起動できるパッケージ（`src/md_yaml/`、`pyproject.toml`）。実行時の追加パッケージはありません。このフォルダの `python3 md-yaml.py` も引き続き使えます（下の「変更」を参照）。
 - ライブラリとして使う `load`・`toc`・`show`・`set_front`・`MdYamlError`。
 - `--help` の「調べる → 抜き出す → 結合する」の流れと、各コマンドの使用例。
 
@@ -12,9 +12,11 @@
 
 - `view` と `front --set`／`--set-list` の出力が、特殊な文字（U+2028・U+2029、U+00A0・BOM・制御文字と絵文字の組み合わせなど）で YAML として読めなくなる不具合。
 - `front` で複数行の値を持つ項目を書き換えると、front matter が壊れる不具合（一覧の途中の行頭コメント、複数行の `[ ]`、行頭に続く引用符の文字列）。
+- `front` で項目を書き換えると、直後にある `-x:` の形（`-` で始まる名前）の項目も消える不具合。
 
 ### 変更
 
+- `md-yaml.py` は入口だけになり、本体は `src/md_yaml/` に移りました。**`md-yaml.py` だけをコピーして使っていた場合は、そのままでは動きません。** `src/` も一緒に置くか、このフォルダの `md-yaml.py` への symlink で呼んでください。
 - `view` と `front` で、特殊な文字を含む文字列は、その文字だけを `\uXXXX` の形にします（以前は日本語なども `\uXXXX` になりました）。
 
 ## 0.0.1 - 2026-12-13
