@@ -25,12 +25,18 @@ def strip_blank(lines):
     return ls
 
 
-def node_yaml(doc, node, ind, out):
-    """節 1 つを、子の節まで含めて YAML の行にする。"""
+def fixed_level(doc, node):
+    """深さの飛びをつめたときの level。最上位の見出しの level に、入れ子の深さを足す。"""
+    root = [n for n in doc.top if n.start <= node.start][-1]
+    return root.level + node.depth
+
+
+def node_yaml(doc, node, ind, out, level=None):
+    """節 1 つを、子の節まで含めて YAML の行にする。level を渡すと、子は 1 つずつ深くする。"""
     i = ind + "  "
     raw = doc.lines[node.start + 1:node.body_end]
     out.append(f"{ind}- id: {q(node.id)}")
-    out.append(f"{i}level: {node.level}")
+    out.append(f"{i}level: {level or node.level}")
     out.append(f"{i}title: {q(node.title)}")
     out.append(f"{i}line: {node.start + 1}")
     out.append(f"{i}lines: {len(raw)}")
@@ -39,7 +45,7 @@ def node_yaml(doc, node, ind, out):
     if node.kids:
         out.append(f"{i}sections:")
         for kid in node.kids:
-            node_yaml(doc, kid, i + "  ", out)
+            node_yaml(doc, kid, i + "  ", out, level and level + 1)
 
 
 def show(doc, *names, until=None):

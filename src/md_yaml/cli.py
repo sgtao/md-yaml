@@ -1,13 +1,14 @@
-"""引数、ヘルプ、各コマンド。標準出力と標準エラーに書くのは、この中だけ。"""
+"""引数、ヘルプ、各コマンド。標準出力と標準エラーに書くのは、ここと output.py だけ。"""
 import argparse
 import os
 import re
 import sys
 
+from . import __version__, output
 from .document import Fail, UsageFail, decode, find, load, parse, read_bytes, toc_lines
 from .frontmatter import _front_print_only, _split_set, apply_sets
 from .helptext import DESCRIPTIONS, EXAMPLES, FLOW
-from .viewer import node_yaml, q, scalar_or_block, show, strip_blank
+from .viewer import fixed_level, node_yaml, q, scalar_or_block, show, strip_blank
 from .yamltext import indent_after_breaks
 
 
@@ -32,8 +33,7 @@ def cmd_toc(a):
         if len(a.files) > 1:
             out.append(path)
         out.extend(toc_lines(doc))
-    sys.stdout.buffer.write(("\n".join(out) + "\n" if out else "").encode("utf-8"))
-    return 0
+    return "\n".join(out) + "\n" if out else ""
 
 
 def cmd_view(a):
@@ -44,7 +44,7 @@ def cmd_view(a):
         nodes = [find(doc, r) for r in a.ids]
         out.append("sections:" if nodes else "sections: []")
         for node in nodes:
-            node_yaml(doc, node, "  ", out)
+            node_yaml(doc, node, "  ", out, fixed_level(doc, node) if a.fix_levels else None)
     else:
         if doc.fm is None:
             out.append("front_matter: null")
@@ -57,25 +57,22 @@ def cmd_view(a):
         if doc.top:
             out.append("sections:")
             for node in doc.top:
-                node_yaml(doc, node, "  ", out)
+                node_yaml(doc, node, "  ", out, node.level if a.fix_levels else None)
         else:
             out.append("sections: []")
-    sys.stdout.buffer.write(("\n".join(out) + "\n").encode("utf-8"))
-    return 0
+    return "\n".join(out) + "\n"
 
 
 def cmd_show(a):
     """節の Markdown を、そのまま出す。"""
     if not a.names and a.until is None:
-        print("md-yaml: 節か --until を指定する", file=sys.stderr)
-        return 2
+        raise UsageFail("節か --until を指定する")
     doc = _open(a.file)
-    sys.stdout.buffer.write(show(doc, *a.names, until=a.until).encode("utf-8"))
-    return 0
+    return show(doc, *a.names, until=a.until)
 
 
 def cmd_front(a):
-    """front matter を見る、項目を追加・編集する。"""
+    """front matter を見る、項目を追加・編集する。-i で書いたときは None を返す。"""
     if a.file == "-" and a.inplace:
         raise UsageFail("標準入力（-）には -i を使えない")
     path = a.file
@@ -86,31 +83,13 @@ def cmd_front(a):
     for key, value in (_split_set(s, "--set-list") for s in (a.set_list or [])):
         sets.append((key, value.split(",") if value != "" else []))
     if not sets:
-        sys.stdout.buffer.write(_front_print_only(lines).encode("utf-8"))
-        return 0
+        return _front_print_only(lines)
     result = "".join(apply_sets(lines, sets))
     if not a.inplace:
-        sys.stdout.buffer.write(result.encode("utf-8"))
-        return 0
-    if result == "".join(lines):
-        return 0  # 中身が同じなら書かない（更新時刻も変えない）
-    _write_atomic(path, (("\ufeff" if bom else "") + result).encode("utf-8"))
-    return 0
-
-
-def _write_atomic(path, out):
-    """権限と symlink を保って、同じフォルダの一時ファイル経由で書き換える。"""
-    real = os.path.realpath(path)
-    mode = os.stat(real).st_mode
-    tmp = os.path.join(os.path.dirname(real), "." + os.path.basename(real) + ".md-yaml.tmp")
-    try:
-        with open(tmp, "wb") as f:
-            f.write(out)
-        os.chmod(tmp, mode & 0o7777)
-        os.replace(tmp, real)
-    finally:
-        if os.path.exists(tmp):
-            os.remove(tmp)
+        return result
+    if result != "".join(lines):  # 中身が同じなら書かない（更新時刻も変えない）
+        output.write_atomic(path, (("\ufeff" if bom else "") + result).encode("utf-8"))
+    return None
 
 
 COMMANDS = {
@@ -147,6 +126,7 @@ def build_parser(cmd):
     elif cmd == "view":
         p.add_argument("file", metavar="FILE", help="Markdown のファイル")
         p.add_argument("ids", nargs="*", metavar="ID", help="ID か見出し名")
+        p.add_argument("--fix-levels", action="store_true", help="見出しの深さの飛びをつめて、level を親の 1 つ下にする")
     elif cmd == "front":
         p.add_argument("file", metavar="FILE", help="Markdown のファイル（- で標準入力）")
         p.add_argument("--set", action="append", metavar="項目=値", help="文字列の項目を追加・更新。値に空白があるときは引用符で囲みます")
@@ -156,12 +136,16 @@ def build_parser(cmd):
         p.add_argument("file", metavar="FILE", help="Markdown のファイル")
         p.add_argument("names", nargs="*", metavar="節", help="ID か見出し名。指定の順に出る")
         p.add_argument("--until", metavar="節", help="先頭からこの節の手前まで")
+    output.add_options(p)
     return p
 
 
 def main(argv=None):
     """コマンドを実行して、終了コードを返す。"""
     argv = sys.argv[1:] if argv is None else list(argv)
+    if argv and argv[0] in ("--version", "-V"):
+        print(f"md-yaml {__version__}")
+        return 0
     if not argv or argv[0] not in COMMANDS:
         out = sys.stdout if argv and argv[0] in ("-h", "--help") else sys.stderr
         print(f"使い方: {_prog()} {{toc,view,show,front}} ...", file=out)
@@ -173,15 +157,12 @@ def main(argv=None):
         return 0
     cmd = argv[0]
     a = build_parser(cmd).parse_intermixed_args(argv[1:])
-    a.cmd = cmd
     try:
-        if cmd == "toc":
-            return cmd_toc(a)
-        if cmd == "view":
-            return cmd_view(a)
-        if cmd == "front":
-            return cmd_front(a)
-        return cmd_show(a)
+        output.check(a, a.files if cmd == "toc" else [a.file])
+        text = {"toc": cmd_toc, "view": cmd_view, "show": cmd_show, "front": cmd_front}[cmd](a)
+        if text is not None:
+            output.emit(a, text)
+        return 0
     except UsageFail as e:
         print(f"md-yaml: {e}", file=sys.stderr)
         return 2

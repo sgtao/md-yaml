@@ -57,7 +57,7 @@ class Help(unittest.TestCase):
         self.assertEqual((p.returncode, p.stderr), (0, b""), (command, p.stderr.decode("utf-8", "replace")))
         out = p.stdout.decode("utf-8")
         for name in os.listdir(d):
-            if name == "joined.md" or (name == "memo.md" and " -i" in command):
+            if name not in ("memo.md", "other.md") or (name == "memo.md" and " -i" in command):
                 with open(os.path.join(d, name), encoding="utf-8") as f:
                     out += f.read()
         return out

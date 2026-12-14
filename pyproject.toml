@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "md-yaml"
-version = "0.0.2"
+version = "0.0.3"
 description = "Markdown の見出し構成を YAML で見て、節を ID か見出し名で抜き出す"
 readme = "README.md"
 requires-python = ">=3.9"
