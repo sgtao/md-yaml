@@ -70,7 +70,7 @@ class TempDir(unittest.TestCase):
 
 @unittest.skipUnless(RUBY, "ruby がない")
 class DangerousCharacters(TempDir):
-    """合格条件 10。"""
+    """特殊な文字があっても、view と front の出力が YAML として読め、文字列が元と同じになること。"""
 
     def test_view_keeps_titles_and_body(self):
         for label, c in DANGER.items():
@@ -170,7 +170,7 @@ FORMS = {
 
 @unittest.skipUnless(RUBY, "ruby がない")
 class MultiLineValues(TempDir):
-    """合格条件 11。値の形と位置を変えて、どの項目を書き換えても、ほかの項目が変わらないこと。"""
+    """複数行の値の形と位置を変えて、どの項目を書き換えても、ほかの項目が変わらないこと。"""
 
     def documents(self):
         for label, form in FORMS.items():
@@ -221,6 +221,9 @@ class MultiLineValues(TempDir):
                         written = f.read()
                     self.assertEqual(written, out)
                     self.assertEqual(load_all([fm_of(written)])[0].get("ok"), expected, written)
+
+    def test_a_key_starting_with_a_hyphen_is_not_removed(self):
+        self.assertEqual(set_front("---\na: 1\n-x: 2\n---\n", values={"a": "new"}), '---\na: "new"\n-x: 2\n---\n')
 
     def test_comment_lines_inside_the_old_value_are_kept(self):
         out = set_front("---\nk:\n  - a\n# memo\n  - b\nz: 1\n---\n", values={"k": "new"})
