@@ -67,6 +67,14 @@ class FixLevels(unittest.TestCase):
         self.assertEqual(self.levels(path, "h6@0003", "--fix-levels"), [3])
         self.assertEqual(self.levels(path, "--fix-levels", "見出し4", "見出し1"), [2, 3, 2, 3])
 
+    def test_each_section_alone_matches_the_whole(self):
+        for before in ([2, 4, 1, 5, 6], [6, 6, 1, 3], [3, 5, 2, 6], [1, 2, 6, 1, 4, 6]):
+            path = self.doc(before)
+            whole = self.levels(path, "--fix-levels")
+            for k in range(len(before)):
+                with self.subTest(before=before, k=k):
+                    self.assertEqual(self.levels(path, f"見出し{k}", "--fix-levels")[0], whole[k])
+
     def test_other_commands_do_not_take_it(self):
         self.assertEqual(run("toc", self.doc([1]), "--fix-levels")[0], 2)
 

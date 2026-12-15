@@ -28,10 +28,21 @@ def check(a, inputs):
         raise UsageFail("-i と -o・-a は併用できない")
     if not target:
         raise UsageFail("出力先のファイル名が空")
+    if target == "-" or not os.path.exists(target):
+        return
     for path in inputs:
-        if "-" not in (path, target) and os.path.exists(path) and os.path.exists(target) \
-                and os.path.samefile(path, target):
+        if _same(path, target):
             raise UsageFail(f"出力先が入力と同じファイル: {target}（別の名前にする）")
+
+
+def _same(path, target):
+    """入力 path（- は標準入力）と出力先 target が、同じファイルか。"""
+    try:
+        if path == "-":  # md-yaml.py show - -o in.md < in.md も断る
+            return os.path.samestat(os.fstat(0), os.stat(target))
+        return os.path.exists(path) and os.path.samefile(path, target)
+    except OSError:
+        return False
 
 
 def emit(a, text):
@@ -39,6 +50,8 @@ def emit(a, text):
     data = text.encode("utf-8")
     target = a.out if a.out is not None else a.append
     if target in (None, "-"):
+        if sys.stdout is None:  # md-yaml.py toc in.md >&- など
+            raise Fail("標準出力が閉じている")
         sys.stdout.buffer.write(data)
         return
     try:
@@ -52,7 +65,7 @@ def emit(a, text):
 
 def _append(path, data):
     """最後に足す。前の中身が改行で終わらないときは、改行を 1 つ足してつなぐ。"""
-    if data and os.path.isfile(path) and os.path.getsize(path):
+    if data and os.path.isfile(path) and os.path.getsize(path) and os.access(path, os.R_OK):
         with open(path, "rb") as f:
             f.seek(-1, os.SEEK_END)
             if f.read(1) != b"\n":
@@ -71,11 +84,16 @@ def _overwrite(path, data, yes):
         with open(path, "wb") as f:
             f.write(data)
         return
-    with open(path, "ab"):  # 書けないファイルは、聞く前にここで止まる
-        pass
+    _writable(path)  # 書けないファイルは、聞く前にここで止まる
     if not yes:
         _confirm(path)
     write_atomic(path, data)
+
+
+def _writable(path):
+    """書き込めないファイル（読み取り専用など）なら OSError。"""
+    with open(path, "ab"):
+        pass
 
 
 def _confirm(path):
@@ -91,16 +109,44 @@ def _confirm(path):
         raise Fail("書かずに終わりました")
 
 
-def write_atomic(path, data):
-    """権限と symlink を保って、同じフォルダの一時ファイル経由で書き換える。"""
-    real = os.path.realpath(path)
-    mode = os.stat(real).st_mode
-    tmp = os.path.join(os.path.dirname(real), "." + os.path.basename(real) + ".md-yaml.tmp")
+def replace_file(path, data):
+    """-i の書き込み。書けないときは「書けないファイル」の Fail にする。"""
     try:
-        with open(tmp, "wb") as f:
+        _writable(path)
+        write_atomic(path, data)
+    except OSError as e:
+        raise Fail(f"書けないファイル: {path}（{e.strerror}）")
+
+
+def write_atomic(path, data):
+    """権限と symlink を保って、同じフォルダの新しい一時ファイル経由で書き換える。
+
+    hard link のあるファイルは、リンクを保つため、その場で書き換える（-a と同じ）。
+    """
+    real = os.path.realpath(path)
+    st = os.stat(real)
+    if st.st_nlink > 1:
+        with open(real, "wb") as f:
             f.write(data)
-        os.chmod(tmp, mode & 0o7777)
+        return
+    fd, tmp = _new_temp(real)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.chmod(tmp, st.st_mode & 0o7777)
         os.replace(tmp, real)
     finally:
         if os.path.exists(tmp):
             os.remove(tmp)
+
+
+def _new_temp(real):
+    """利用者のファイルと重ならない一時ファイルを作り、(fd, パス) を返す。"""
+    base = os.path.join(os.path.dirname(real), "." + os.path.basename(real) + ".md-yaml")
+    for n in range(100):
+        tmp = f"{base}.{os.getpid()}.{n}.tmp"
+        try:
+            return os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), tmp
+        except FileExistsError:
+            continue
+    raise FileExistsError(f"一時ファイルを作れない: {base}")

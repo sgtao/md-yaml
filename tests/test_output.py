@@ -34,6 +34,11 @@ CALLS = [
 ]
 
 
+def _default_sigint():
+    """nohup や & で起動され SIGINT が無視されていても、Ctrl-C の検査が働くように戻す。"""
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+
+
 class Output(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
@@ -59,7 +64,7 @@ class Output(unittest.TestCase):
         """端末から答えたときの (終了コード, 端末に出た文)。"""
         master, slave = pty.openpty()
         p = subprocess.Popen([sys.executable, TOOL, *args], cwd=self.dir, stdin=slave,
-                             stdout=subprocess.PIPE, stderr=slave)
+                             stdout=subprocess.PIPE, stderr=slave, preexec_fn=_default_sigint)
         os.close(slave)
         shown, limit = b"", time.time() + 20
         while b"[y/N]" not in shown and time.time() < limit and p.poll() is None:
@@ -190,6 +195,82 @@ class Output(unittest.TestCase):
         code, _, err = self.run_tool("front", "-", "--set", "title=x", "-o", "out.md", stdin=b"# a\n")
         self.assertEqual((code, err), (0, ""))
         self.assertEqual(self.get("out.md"), b'---\ntitle: "x"\n---\n# a\n')
+
+    def test_stdin_that_is_the_target_is_refused(self):
+        with open(self.path("memo.md"), "rb") as f:
+            p = subprocess.run([sys.executable, TOOL, "front", "-", "-o", "memo.md", "-y"],
+                               cwd=self.dir, stdin=f, capture_output=True)
+        self.assertEqual((p.returncode, p.stdout), (2, b""))
+        self.assertIn("入力と同じ", p.stderr.decode("utf-8"))
+        self.assertEqual(self.get("memo.md"), MEMO.encode("utf-8"))
+
+    @unittest.skipUnless(pty, "疑似端末がない")
+    def test_asks_only_when_both_stdin_and_stderr_are_terminals(self):
+        for half in ("stdin", "stderr"):
+            with self.subTest(terminal=half):
+                self.put("out.md", b"old\n")
+                master, slave = pty.openpty()
+                streams = {"stdin": subprocess.PIPE, "stderr": subprocess.PIPE, half: slave}
+                p = subprocess.Popen([sys.executable, TOOL, "show", "memo.md", "概要", "-o", "out.md"],
+                                     cwd=self.dir, stdout=subprocess.PIPE, **streams)
+                os.close(slave)
+                try:
+                    p.communicate(input=b"y\n" if half == "stderr" else None, timeout=20)
+                finally:
+                    p.kill()
+                    os.close(master)
+                self.assertEqual((p.returncode, self.get("out.md")), (1, b"old\n"))
+
+    def test_readonly_file_is_not_replaced_by_inplace(self):
+        if not os.getuid():
+            self.skipTest("root は読み取り専用でも書ける")
+        os.chmod(self.path("memo.md"), 0o444)
+        self.addCleanup(os.chmod, self.path("memo.md"), 0o644)
+        code, out, err = self.run_tool("front", "memo.md", "--set", "title=次", "-i")
+        self.assertEqual((code, out), (1, b""))
+        self.assertTrue(err.startswith("md-yaml: 書けない"), err)
+        self.assertEqual(self.get("memo.md"), MEMO.encode("utf-8"))
+
+    def test_users_files_and_hard_links_are_kept(self):
+        new = "## 概要\n\n目的 🙂\n\n".encode("utf-8")
+        tmp_like = ".out.md.md-yaml.tmp"
+        self.put(tmp_like, b"PRECIOUS")
+        self.put("out.md", b"old\n")
+        self.assertEqual(self.run_tool("show", "memo.md", "概要", "-o", "out.md", "-y")[0], 0)
+        self.assertEqual((self.get("out.md"), self.get(tmp_like)), (new, b"PRECIOUS"))
+        self.put("out.md", b"old\n")
+        os.link(self.path("out.md"), self.path("twin.md"))
+        self.assertEqual(self.run_tool("show", "memo.md", "概要", "-o", "out.md", "-y")[0], 0)
+        self.assertEqual((self.get("out.md"), self.get("twin.md")), (new, new))
+        self.assertEqual(sorted(os.listdir(self.dir)), sorted(["memo.md", "out.md", "twin.md", tmp_like]))
+
+    def test_closed_stdout_and_write_only_target(self):
+        p = subprocess.run(["sh", "-c", f'"{sys.executable}" "{TOOL}" toc memo.md >&-'],
+                           cwd=self.dir, capture_output=True)
+        self.assertEqual(p.returncode, 1)
+        self.assertNotIn("Traceback", p.stderr.decode("utf-8"))
+        if os.getuid():
+            self.put("wo.md", b"a")
+            os.chmod(self.path("wo.md"), 0o222)
+            self.assertEqual(self.run_tool("show", "memo.md", "概要", "-a", "wo.md")[0], 0)
+            os.chmod(self.path("wo.md"), 0o644)
+            self.assertTrue(self.get("wo.md").startswith(b"a## "))
+
+    def test_temp_file_is_removed_when_replacing_fails(self):
+        sys.path.insert(0, os.path.join(HERE, "..", "src"))
+        self.addCleanup(sys.path.remove, sys.path[0])
+        from md_yaml import output
+        self.put("out.md", b"old\n")
+        real_replace = output.os.replace
+
+        def broken(*_):
+            raise OSError(28, "No space left on device")
+        output.os.replace = broken
+        self.addCleanup(setattr, output.os, "replace", real_replace)
+        with self.assertRaises(OSError):
+            output.write_atomic(self.path("out.md"), b"new\n")
+        self.assertEqual(sorted(os.listdir(self.dir)), ["memo.md", "out.md"])
+        self.assertEqual(self.get("out.md"), b"old\n")
 
 
 if __name__ == "__main__":

@@ -88,7 +88,7 @@ def cmd_front(a):
     if not a.inplace:
         return result
     if result != "".join(lines):  # 中身が同じなら書かない（更新時刻も変えない）
-        output.write_atomic(path, (("\ufeff" if bom else "") + result).encode("utf-8"))
+        output.replace_file(path, (("\ufeff" if bom else "") + result).encode("utf-8"))
     return None
 
 
