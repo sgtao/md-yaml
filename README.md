@@ -16,7 +16,7 @@ uv tool install https://github.com/sgtao/md-yaml/releases/latest/download/md-yam
 ```
 
 - 新しい版にするときは `uv tool upgrade md-yaml` を実行します。
-- 入れずに使うときは `uvx --refresh --from https://github.com/sgtao/md-yaml/releases/latest/download/md-yaml.tar.gz md-yaml --help` のように起動します。`--refresh` がないと、前に取得した版のまま動くことがあります。
+- 入れずに使うときは `uvx --isolated --refresh --from https://github.com/sgtao/md-yaml/releases/latest/download/md-yaml.tar.gz md-yaml --help` のように起動します。`--refresh` がないと、前に取得した版のまま動くことがあります。`--isolated` がないと、`uv tool install` で入れた版があるときは、その版が動きます。
 - 版を固定するときは、[Releases](https://github.com/sgtao/md-yaml/releases) にある版の入った wheel の URL を指定します。
 - PyPI には公開していないので、`uv tool install md-yaml` のように名前だけでは入りません。
 - 入れた後に `md-yaml` が見つからないときは、`uv tool update-shell` を実行して、端末を開き直します。
