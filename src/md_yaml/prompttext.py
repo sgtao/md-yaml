@@ -9,7 +9,7 @@ PROMPT = """md-yaml の使い方（LLM 向け）。使う前に読む。
 ## 始める
 どのコマンドも、初めて使う前に {p} <コマンド> --help を読む（toc・view・show・front・set・restore）。
 調べるだけ・確かめるだけの toc・show も同じ。使う見込みのコマンドの --help は、書き始める前に 1 回でまとめて読む
-（例：{p} view --help; {p} restore --help; {p} toc --help; {p} show --help）。途中で別のコマンドが要ると分かったら、その --help を読んでから使う。
+（例：{p} view --help; {p} restore --help; {p} toc --help）。途中で別のコマンドが要ると分かったら、その --help を読んでから使う。
 
 ## 手順
 1. 調べる：本文を読む前に、まず {p} toc --help を読んでから、{p} toc FILE で見出しと ID を見る（ファイルは複数渡せる）。
