@@ -19,7 +19,7 @@ sys.path.insert(0, HERE)
 from test_help import MEMO, OTHER  # noqa: E402
 
 CALL = "md-yaml"  # 利用者が打つ名前（-m md_yaml で起動して、この名前で出す）
-COMMANDS = ["toc", "view", "show", "front", "restore"]
+COMMANDS = ["toc", "view", "show", "front", "set", "restore"]
 
 # SKILL.md に残す決まり（機能の決まり：残す項目）
 SKILL_RULES = [

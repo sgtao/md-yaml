@@ -41,6 +41,7 @@ python3 md-yaml.py view FILE [ID...] [--fix-levels]  # front matter と見出し
 python3 md-yaml.py show FILE [節...] [--until 節]   # 節の Markdown を、そのまま出す
 python3 md-yaml.py front FILE [--set 項目=値]... [--set-list 項目=a,b]... [-i]
 python3 md-yaml.py view FILE [ID...] --lossless     # 元に戻せる形の YAML
+python3 md-yaml.py set FILE.yaml 節 [--set 項目=値]... [--set-list 項目=a,b]... [--unset 項目]... [-i]
 python3 md-yaml.py restore FILE.yaml                # その YAML から Markdown を作る
 python3 md-yaml.py --help
 python3 md-yaml.py --prompt                       # LLM 向けの使い方（手順と注意）
@@ -67,6 +68,33 @@ python3 md-yaml.py show FILE 節 -a OUT      # OUT の最後に足す。なけ�
 - `-o` と `-a` は、標準出力に出すのと同じ内容を書きます。失敗したときは、出力先を変えません。入力と同じファイル（標準入力から読むときは、標準入力が指すファイル）は指定できません。出力先のフォルダは作りません。
 - 拡張子が `.md`（大文字小文字は問わない）でないファイルを読むと、「Markdown ではないかもしれません」という警告を標準エラーに出して、処理は続けます。
 
+## 節に項目を付ける
+
+`set` は、`view --lossless` の YAML の節に、要約やキーワードなどの項目を足します。中身は人や LLM が書いて渡します（md-yaml は作りません）。次の例は、「概要」の節がある `memo.md` に対して、そのまま実行できます。
+
+```bash
+python3 md-yaml.py view memo.md --lossless -o memo.yaml
+python3 md-yaml.py set memo.yaml 概要 --set summary=打ち合わせの要点 --set-list keywords=会議,予定 -i
+python3 md-yaml.py set memo.yaml 概要
+python3 md-yaml.py set memo.yaml 概要 --unset keywords -i
+python3 md-yaml.py restore memo.yaml -o memo-new.md
+```
+
+項目を付けた節は、YAML で次の形になります。
+
+```yaml
+  - id: "h2@0002"
+    level: 2
+    title: "概要"
+    meta:
+      summary: "打ち合わせの要点"
+      keywords: ["会議", "予定"]
+```
+
+- 項目は節の `meta:` の下にまとめます。同じ名前があれば置き換えます。`--unset` で消し、項目がなくなると `meta:` も消えます。
+- `restore` は `meta:` を使わず、元の Markdown と同じものに戻します。
+- 元の文書を直して `view` し直した YAML には、前に付けた項目は入りません。
+
 ## 使用例
 
 この `README.md` を入力にした例です。このフォルダで実行します。`$` の行が命令で、続く行がその出力です。
@@ -79,20 +107,21 @@ h1@0001 md-yaml (L1)
   h2@0002 必要なもの (L6)
   h2@0003 入れ方と起動 (L10)
   h2@0004 使い方 (L36)
-  h2@0005 使用例 (L70)
-    h3@0006 見出しの一覧を見る (L74)
-    h3@0007 1 つの節を抜き出す (L98)
-    h3@0008 先頭から 1 つの節の手前まで出す (L108)
-    h3@0009 節を YAML で見る (L119)
-    h3@0010 front matter を足した結果を確かめる (L143)
-    h3@0011 節を組み合わせて 1 つのファイルにする (L164)
-  h2@0012 LLM に頼むとき (L174)
-  h2@0013 決まり (L227)
-  h2@0014 終了コード (L243)
-  h2@0015 検査 (L251)
-  h2@0016 制限 (L264)
-  h2@0017 ライブラリとして使う (L274)
-  h2@0018 ライセンス (L294)
+  h2@0005 節に項目を付ける (L71)
+  h2@0006 使用例 (L98)
+    h3@0007 見出しの一覧を見る (L102)
+    h3@0008 1 つの節を抜き出す (L127)
+    h3@0009 先頭から 1 つの節の手前まで出す (L137)
+    h3@0010 節を YAML で見る (L148)
+    h3@0011 front matter を足した結果を確かめる (L173)
+    h3@0012 節を組み合わせて 1 つのファイルにする (L194)
+  h2@0013 LLM に頼むとき (L204)
+  h2@0014 決まり (L257)
+  h2@0015 終了コード (L273)
+  h2@0016 検査 (L281)
+  h2@0017 制限 (L294)
+  h2@0018 ライブラリとして使う (L305)
+  h2@0019 ライセンス (L325)
 ```
 
 ### 1 つの節を抜き出す
@@ -121,18 +150,19 @@ Markdown の見出し構成を YAML で見て、節を ID か見出し名で抜�
 ID は、上の `toc` で調べたものです。
 
 ```console
-$ python3 md-yaml.py view README.md h2@0016
+$ python3 md-yaml.py view README.md h2@0017
 file: "README.md"
 sections:
-  - id: "h2@0016"
+  - id: "h2@0017"
     level: 2
     title: "制限"
-    line: 264
-    lines: 9
-    chars: 670
+    line: 294
+    lines: 10
+    chars: 730
     body: |2-
       - `front` が扱うのは、文字列の項目と、文字列の一覧だけです。入れ子の項目は扱えません。`--set-list` の要素に `,` は含められません。
       - `show` と `view` は、ファイル 1 つに対して使います。
+      - `set` は 1 回に 1 節です。項目の値は文字列か文字列の一覧だけで、一覧の要素に `,` は含められません。
       - front matter の項目の削除、節の移動、目次の生成のコマンドはありません。節の削除・書き換え・追加は、`view --lossless` の YAML を直して `restore` でできます。
       - front matter が YAML として正しくない文書は、`view` の出力全体が YAML として読めません（`--lossless` の出力は `restore` で戻せます）。
       - `--lossless` の `body: |2+` は、末尾の空行も本文の一部です。エディタが空行を削ったり足したりすると、戻した Markdown も変わります。
@@ -233,7 +263,7 @@ md-yaml を使って、各週の報告から同じ節を集めるスクリプト
 - 値の続きは、字下げした行と `-` の行です。引用符や `[ ]`・`{ }` が閉じていないときは、行頭から始まる行も、閉じるまで値の続きとします。値の途中にある行頭のコメントは、消さずに書き換えた行の後ろに残します。引用符や括弧の閉じ方が YAML として正しくないときは、字下げと `-` の行だけを値とします。
 - `view` は、制御文字・U+00A0・U+2028・BOM など、そのままでは YAML が読めなくなる文字だけを `\uXXXX` の形にします。`front` が書く値も同じです。日本語や絵文字はそのまま出します。
 - `restore` の戻し先に元のファイルを指定すると、元の内容は置き換わります。別の名前に書いて違いを確かめてから置き換えます。ID を指定して出した YAML は選んだ節だけなので、元の文書に上書きすると、ほかの内容がなくなります（`restore` は注意を出します）。
-- `restore` は、読めない形、知らない項目、組み立てた見出しが YAML と合わない直し方（本文に見出しを書き足す、コードの囲みを閉じ忘れる、など）のときは、理由を出して何も書きません。`id`・`line`・`lines`・`chars`・`file` は使いません。`heading` は、元の見出し行の書き方です。`heading` が `title`・`level` と合わないとき（どれを直した場合も）は、`title` と `level` から `## 名前` の形で作り直し、標準エラーに注意を出します。名前を直すときは、`heading` ではなく `title` を直します。
+- `restore` は、読めない形、`meta:` の外の知らない項目、組み立てた見出しが YAML と合わない直し方（本文に見出しを書き足す、コードの囲みを閉じ忘れる、など）のときは、理由を出して何も書きません。`id`・`line`・`lines`・`chars`・`file` は使いません。`heading` は、元の見出し行の書き方です。`heading` が `title`・`level` と合わないとき（どれを直した場合も）は、`title` と `level` から `## 名前` の形で作り直し、標準エラーに注意を出します。名前を直すときは、`heading` ではなく `title` を直します。
 - `-a` は、ファイルの最後が改行でないときだけ、改行を 1 つ足してからつなぎます。空行や区切り線は足しません。
 - `-o` の確認は、端末で実行したときだけ出ます。スクリプトの中などで聞けないときは、書かずに止まります。上書きしても、権限・symlink・hard link を保ちます。読み取り専用のファイルは上書きしません。
 - `-o`・`-a` に `-` を書くと、標準出力に出します。
@@ -245,8 +275,8 @@ md-yaml を使って、各週の報告から同じ節を集めるスクリプト
 | 値 | 意味 |
 |---|---|
 | 0 | 成功（拡張子の警告を出した場合も含む） |
-| 1 | 失敗（理由を標準エラーに出す）。ない節、同じ名前の節が複数、`restore` で読めない YAML、UTF-8 でない、読めない、重複する項目、`-o` の出力先がすでにある（上書きしないと答えた、または端末でなく `-y` もない）、書けない |
-| 2 | 引数の誤り（例：`--set` に `=` がない、`-` と `-i` の併用、`-o` と `-a` の併用、`--lossless` と `--fix-levels` の併用、出力先が入力と同じ、節も `--until` もない `show`） |
+| 1 | 失敗（理由を標準エラーに出す）。ない節、同じ名前の節が複数、`restore` で読めない YAML、ない項目の `set --unset`、UTF-8 でない、読めない、重複する項目、`-o` の出力先がすでにある（上書きしないと答えた、または端末でなく `-y` もない）、書けない |
+| 2 | 引数の誤り（例：`--set` に `=` がない、`-` と `-i` の併用、`-o` と `-a` の併用、`--lossless` と `--fix-levels` の併用、`set` での `-a`、出力先が入力と同じ、節も `--until` もない `show`） |
 
 ## 検査
 
@@ -259,12 +289,13 @@ python3 -m unittest discover -s tests
 - `tests/test_md_yaml_speed.py` は、1 MB の見本で各コマンドが 2 秒以内に終わるかを確かめます。
 - `tests/test_readme.py` は、この README の使用例の出力が、実際の出力と同じかを確かめます。
 - `tests/test_api.py` は公開 API、`tests/test_help.py` は `--help` の使用例、`tests/test_yaml_safety.py` は特殊な文字と複数行の値（`ruby` がなければ一部を飛ばします）を確かめます。
-- `tests/test_output.py` は `-o`・`-a`・`-y`、`tests/test_levels_version.py` は `--fix-levels` と版、`tests/test_prompt.py` は `--prompt` の例と `SKILL.md`・プラグインの設定、`tests/test_skill.py` はこの README の依頼文の例、`tests/test_restore.py` は `view --lossless` と `restore` の往復、`tests/test_install.py` は `scripts/install.sh` を確かめます。
+- `tests/test_output.py` は `-o`・`-a`・`-y`、`tests/test_levels_version.py` は `--fix-levels` と版、`tests/test_prompt.py` は `--prompt` の例と `SKILL.md`・プラグインの設定、`tests/test_skill.py` はこの README の依頼文の例、`tests/test_restore.py` は `view --lossless` と `restore` の往復、`tests/test_meta.py` は `set` と項目のある YAML の `restore`、`tests/test_install.py` は `scripts/install.sh` を確かめます。
 
 ## 制限
 
 - `front` が扱うのは、文字列の項目と、文字列の一覧だけです。入れ子の項目は扱えません。`--set-list` の要素に `,` は含められません。
 - `show` と `view` は、ファイル 1 つに対して使います。
+- `set` は 1 回に 1 節です。項目の値は文字列か文字列の一覧だけで、一覧の要素に `,` は含められません。
 - front matter の項目の削除、節の移動、目次の生成のコマンドはありません。節の削除・書き換え・追加は、`view --lossless` の YAML を直して `restore` でできます。
 - front matter が YAML として正しくない文書は、`view` の出力全体が YAML として読めません（`--lossless` の出力は `restore` で戻せます）。
 - `--lossless` の `body: |2+` は、末尾の空行も本文の一部です。エディタが空行を削ったり足したりすると、戻した Markdown も変わります。

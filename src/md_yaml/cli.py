@@ -4,10 +4,10 @@ import sys
 
 from . import __version__, output
 from .document import Fail, UsageFail, decode, find, load, parse, read_bytes, toc_lines
-from .frontmatter import _check_item, _front_print_only, _split_set, apply_sets
+from .frontmatter import _check_item, _check_library_key, _front_print_only, _split_set, apply_sets
 from .args import COMMANDS, build_parser, call, prog
 from .helptext import top_help
-from .meta import set_items
+from .meta import edit_items, show_items
 from .prompttext import prompt_text
 from .restore import restore
 from .viewer import fixed_level, lossless_yaml, node_yaml, q, scalar_or_block, show, strip_blank
@@ -98,22 +98,37 @@ def cmd_front(a):
     return None
 
 
+def _item_args(a):
+    """set の引数を、(足す項目の組, 消す項目名) にする。"""
+    sets = [_split_set(s, "--set") for s in (a.set or [])]
+    for key, value in (_split_set(s, "--set-list") for s in (a.set_list or [])):
+        sets.append((key, value.split(",") if value != "" else []))
+    for key, value in sets:
+        _check_item(key, value)
+    unsets = list(dict.fromkeys(a.unset or []))
+    for key in unsets:
+        _check_library_key(key)
+        if key in dict(sets):
+            raise UsageFail(f"同じ項目を、足すと消すの両方に指定した: {key}")
+    return sets, unsets
+
+
 def cmd_set(a):
-    """view --lossless の YAML の節に、項目を足す。-i で書いたときは None を返す。"""
+    """view --lossless の YAML の節の項目を足す・消す・出す。-i で書いたときは None を返す。"""
     if a.file == "-" and a.inplace:
         raise UsageFail("標準入力（-）には -i を使えない")
     if a.append is not None:
         raise UsageFail("set では -a を使えない（YAML の後ろに足すと読めなくなる）")
     if a.inplace and a.out is not None:
         raise UsageFail("-i と -o は併用できない")
-    if not a.set:
-        raise UsageFail("--set 項目=値 を指定する")
-    items = [_split_set(s, "--set") for s in a.set]
-    for key, value in items:
-        _check_item(key, value)
+    sets, unsets = _item_args(a)
+    if a.inplace and not (sets or unsets):
+        raise UsageFail("-i は --set・--set-list・--unset と一緒に使う")
     data = sys.stdin.buffer.read() if a.file == "-" else read_bytes(a.file)
     bom, lines = decode(data, a.file)
-    result = set_items("".join(lines), a.section, items, a.file)
+    if not (sets or unsets):
+        return show_items("".join(lines), a.section, a.file)
+    result = edit_items("".join(lines), a.section, sets, unsets, a.file)
     if not a.inplace:
         return ("\ufeff" if bom else "") + result
     if result != "".join(lines):

@@ -7,7 +7,7 @@ PROMPT = """md-yaml の使い方（LLM 向け）。使う前に読む。
 本文は書き写さずに、コマンドで元のファイルから取り出す。原文が 1 文字も変わらず、長い文書でも本文を読み込まずに済む。
 
 ## 始める
-どのコマンドも、初めて使う前に {p} <コマンド> --help を読む（toc・view・show・front・restore）。
+どのコマンドも、初めて使う前に {p} <コマンド> --help を読む（toc・view・show・front・set・restore）。
 調べるだけ・確かめるだけの toc も同じ。
 
 ## 手順
@@ -25,7 +25,11 @@ PROMPT = """md-yaml の使い方（LLM 向け）。使う前に読む。
    利用者のファイルに初めて -i で書くときは、写しで試してから書く。
 6. YAML で直す：{p} view FILE --lossless -o FILE.yaml で出し、YAML を直して、
    {p} restore FILE.yaml -o 別の名前.md で戻す。戻したら toc で確かめる。通常の view の出力は戻せない。
-7. 見る：{p} view FILE で front matter と見出しの入れ子を YAML で見る（--fix-levels で深さの飛びをつめる）。
+7. 要約やキーワードを付ける：{p} view FILE --lossless -o FILE.yaml を出し、本文は {p} show FILE 節 で読む。
+   {p} set FILE.yaml 節 --set summary=要約 --set-list keywords=語,語 -i で書く（節は ID か見出し名、1 回に 1 節）。
+   中身は自分で書く（md-yaml は作らない）。{p} set FILE.yaml 節 で見て、--unset 項目 -i で消す。
+   restore は項目を使わない。元の文書を直して view し直すと、項目は引き継がれないので、付け直す。
+8. 見る：{p} view FILE で front matter と見出しの入れ子を YAML で見る（--fix-levels で深さの飛びをつめる）。
 
 ## 気をつけること
 - 利用者のファイルに書く前に、上書きしてよいかを確かめる。-y は、作り直してよい出力先だけに付ける。
@@ -50,7 +54,8 @@ PROMPT = """md-yaml の使い方（LLM 向け）。使う前に読む。
 - 節を消すには、その - id: の行から、字下げが同じか浅い次の行の手前までを消す（子の節も一緒に消える）。
   sections: の下に節がなくなったら、sections: の行も消す。
 - 節を足すには level・title・body を持つ項目を sections に並べる。
-- 本文に # の見出し行を書き足さない。summary など新しい項目は足せない（理由と行番号を出して止まる）。
+- 本文に # の見出し行を書き足さない。要約などの項目は set で meta: の下に足す。
+  meta: の外に知らない項目を書くと、理由と行番号を出して止まる。
 - 節を指定して出した YAML は、選んだ節だけ。元の文書に上書きすると、ほかの内容がなくなる。
 - restore の戻し先に元のファイルを指定しない。元の内容が置き換わるので、別の名前に書いて、
   違いを利用者に確かめてから置き換える。
@@ -66,6 +71,7 @@ PROMPT = """md-yaml の使い方（LLM 向け）。使う前に読む。
   {p} show other.md 補足 -a joined.md
   cp memo.md memo-copy.md && {p} front memo-copy.md --set title=議事録 --set-list tags=会議,記録 -i
   {p} view memo.md --lossless -o memo.yaml && {p} restore memo.yaml -o memo-new.md
+  {p} view memo.md --lossless -o memo.yaml && {p} set memo.yaml 概要 --set summary=要約 --set-list keywords=会議 -i
 """
 
 

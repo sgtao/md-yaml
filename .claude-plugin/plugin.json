@@ -1,6 +1,6 @@
 {
   "name": "md-yaml",
-  "version": "0.0.5",
+  "version": "0.0.6",
   "description": "Markdown の見出し構成を調べ、必要な節を原文のまま抜き出して結合する。使い方は md-yaml --prompt",
   "author": {"name": "sgtao"},
   "license": "MIT",

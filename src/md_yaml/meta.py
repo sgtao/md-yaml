@@ -1,4 +1,4 @@
-"""view --lossless の YAML の節に、項目（meta:）を足す・置き換える。
+"""view --lossless の YAML の節の項目（meta:）を足す・置き換える・消す・出す。
 
 YAML は作り直さず、該当の行を足し引きするだけにする（手で直した内容を保つ）。
 位置は、文字の検索ではなく、yamlread の読み込みで分かった行番号を使う。
@@ -27,26 +27,43 @@ def _pick(doc, ref, name):
     return hits[0]
 
 
-def set_items(text, ref, items, name):
-    """YAML の文 text の節 ref に、items（項目名と文字列の組）を書いた文を返す。text に BOM は含めない。"""
+def _locate(text, ref, name):
+    """(行の list, 節の位置 Mark, 節の dict)。"""
     marks = {}
     node = _pick(read(text, name, marks), ref, name)
-    mark = marks[id(node)]
+    return split_lines(text), marks[id(node)], node
+
+
+def show_items(text, ref, name):
+    """節の項目の行を、字下げを外して返す。項目がなければ空。"""
+    lines, mark, node = _locate(text, ref, name)
+    return "".join(lines[i][mark.indent + 2:] for i in mark.meta_lines.values())
+
+
+def edit_items(text, ref, sets, unsets, name):
+    """YAML の文 text の節 ref の項目を書き換えた文を返す。text に BOM は含めない。
+
+    sets は（項目名, 文字列か文字列の list）の組、unsets は消す項目名。
+    """
+    lines, mark, node = _locate(text, ref, name)
     if mark.title_end is None:
         raise Fail(f"{name}: title がない節には書けない: {ref}")
-    lines = split_lines(text)
     nl = "\r\n" if lines and lines[0].endswith("\r\n") else "\n"
     pad = " " * mark.indent
-    found, end = dict(mark.meta_lines), mark.meta_end
-    for key, value in items:
-        line = f"{pad}  {key}: {quote(value)}{nl}"
-        if key in found:
-            lines[found[key]] = line
-            continue
-        if end is None:  # meta: がまだないときは、title の行の後ろに作る
-            lines.insert(mark.title_end, f"{pad}meta:{nl}")
-            end = mark.title_end + 1
-        lines.insert(end, line)
-        found[key] = end
-        end += 1
+    items = {key: lines[i] for key, i in mark.meta_lines.items()}
+    for key in unsets:
+        if key not in items:
+            raise Fail(f"{name}: {ref} に項目がない: {key}")
+        del items[key]
+    for key, value in sets:
+        text_value = "[" + ", ".join(quote(x) for x in value) + "]" if isinstance(value, list) else quote(value)
+        items[key] = f"{pad}  {key}: {text_value}{nl}"
+    block = [f"{pad}meta:{nl}", *items.values()] if items else []
+    if mark.meta_end is None:  # meta: がまだないときは、title の行の後ろに作る
+        start = end = mark.title_end
+    else:
+        start, end = mark.meta_start, mark.meta_end
+    if block and start and not lines[start - 1].endswith("\n"):
+        lines[start - 1] += nl
+    lines[start:end] = block
     return "".join(lines)

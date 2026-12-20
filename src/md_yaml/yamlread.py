@@ -23,6 +23,7 @@ class Mark:
     def __init__(self, indent):
         self.indent = indent  # 節の「項目: 値」の字下げ
         self.title_end = None  # title の値の次の行
+        self.meta_start = None  # meta: の行
         self.meta_lines = {}  # 項目名 → 行の番号
         self.meta_end = None  # meta の最後の項目の次の行
 
@@ -74,7 +75,8 @@ class Reader:
         return found
 
     def meta(self, indent, mark):
-        """meta: の下の「項目名: 値」を読む。値は、引用符つきの文字列。"""
+        """meta: の下の「項目名: 値」を読む。値は、引用符つきの文字列か、その一覧。"""
+        mark.meta_start = self.at
         self.at += 1
         found = {}
         pad = " " * indent
@@ -88,8 +90,8 @@ class Reader:
                 out = json.loads(value)
             except ValueError:
                 out = None
-            if not isinstance(out, str):
-                self.fail(f"meta の値は引用符つきの文字列で書く: {key}")
+            if not all(isinstance(x, str) for x in (out if isinstance(out, list) else [out])):
+                self.fail(f"meta の値は引用符つきの文字列か、その一覧で書く: {key}")
             found[key] = out
             mark.meta_lines[key] = self.at
             self.at += 1

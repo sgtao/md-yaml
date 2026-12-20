@@ -12,7 +12,7 @@ COMMANDS = {
     "view": "front matter と見出しの入れ子を YAML で出す（ID で節だけ指定可）",
     "show": "節の Markdown を、そのまま出す",
     "front": "front matter を見る、項目を追加・編集する（-i で書き込む）",
-    "set": "view --lossless の YAML の節に項目を足す（-i で書き込む）",
+    "set": "view --lossless の YAML の節の項目を足す・消す・出す（-i で書き込む）",
     "restore": "view --lossless の YAML から Markdown に戻す",
 }
 
@@ -49,6 +49,8 @@ def build_parser(cmd):
         p.add_argument("file", metavar="FILE", help="view --lossless で作った YAML（- で標準入力）")
         p.add_argument("section", metavar="節", help="ID か見出し名（完全一致）")
         p.add_argument("--set", action="append", metavar="項目=値", help="文字列の項目を追加・更新")
+        p.add_argument("--set-list", action="append", metavar="項目=a,b", help="文字列の一覧の項目。要素に , は含められません")
+        p.add_argument("--unset", action="append", metavar="項目", help="項目を消す")
         p.add_argument("-i", dest="inplace", action="store_true", help="ファイルに書き込む")
     elif cmd == "restore":
         p.add_argument("file", metavar="FILE", help="view --lossless で作った YAML（- で標準入力）")

@@ -22,9 +22,9 @@ def _check_library_key(key):
 
 
 def _check_item(key, value):
-    """set の項目名と値の検査（front のライブラリの検査と同じ決まり）。"""
+    """set の項目名と値（文字列か文字列の list）の検査。front のライブラリの検査と同じ決まり。"""
     _check_library_key(key)
-    if SURROGATE.search(value):
+    if any(SURROGATE.search(x) for x in (value if isinstance(value, list) else [value])):
         raise UsageFail(f"項目 {key} の値は、UTF-8 で書ける文字列で渡す")
 
 

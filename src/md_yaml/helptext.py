@@ -11,7 +11,7 @@ Markdown の見出しを調べ、節を原文のまま抜き出して結合し�
   view     front matter と見出しの入れ子を YAML で出す
   show     節の Markdown を、そのまま出す
   front    front matter を見る、書き換える（-i で書き込む）
-  set      view --lossless の YAML の節に項目（summary など）を足す
+  set      view --lossless の YAML の節の項目（summary など）を足す・消す
   restore  view --lossless の YAML から Markdown に戻す
 
 共通のオプション: -o FILE（FILE に書く）、-a FILE（FILE の最後に足す）、
@@ -49,11 +49,15 @@ DESCRIPTIONS = {
              "指定があるときは、書き換えた後の文書の全体を出します。-i を付けると、ファイルに書き込みます。\n"
              "扱えるのは文字列と文字列の一覧だけです。書き換える項目の行にあるコメントは消えます。\n"
              "利用者のファイルに初めて -i で書くときは、先に写しで試します。",
-    "set": "節の下の meta: に、項目を足します。同じ名前があれば置き換えます。ほかの行は変えません。\n"
+    "set": "節の下の meta: の項目を足す・消す・出します。同じ名前があれば置き換えます。ほかの行は変えません。\n"
+           "--set・--set-list・--unset がないときは、その節の項目を出します。\n"
            "-i を付けなければ、ファイルは変えずに、書き換えた YAML の全体を出します。\n"
-           "restore は meta を使いません（Markdown は変わりません）。",
+           "項目名に空白、: # と引用符は使えません。値は文字列か文字列の一覧です。空白を含む値は引用符で囲みます。\n"
+           "要約やキーワードの中身は md-yaml は作りません。使う側が書いて渡します。\n"
+           "restore は meta を使いません。元の文書を直して view し直すと、項目は引き継がれません。",
     "restore": "view --lossless の YAML だけから Markdown を作ります。変えていなければ、元と同じバイトになります。\n"
                "通常の view の出力は読めません。本文に見出しを書き足すなど、構成が合わないときは止まります。\n"
+               "set で足した meta: の項目は使いません（使わなかった節の数を標準エラーに出します）。\n"
                "直すのは body: |2+ の下の行（同じ字下げのまま）、title、level です。heading と |2+ の行は変えません。\n"
                "level を変えるときは、入れ子（sections の位置）も合わせます。\n"
                "節を消すには - id: の行から、字下げが同じか浅い次の行の手前まで（子の節も消えます）。\n"
@@ -117,8 +121,12 @@ EXAMPLES = {
     "set": """使用例:
   # 書き換えた YAML を確かめる（ファイルは変わらない）
   {p} view memo.md --lossless -o memo.yaml && {p} set memo.yaml 概要 --set summary=要約
-  # YAML に書き込む
-  {p} view memo.md --lossless -o memo.yaml && {p} set memo.yaml 概要 --set summary=要約 -i
+  # キーワードの一覧を書き込む
+  {p} view memo.md --lossless -o m.yaml && {p} set m.yaml 概要 --set-list keywords=会議,予定 -i
+  # 節の項目を見る
+  {p} view memo.md --lossless | {p} set - 概要 --set owner=佐藤 | {p} set - 概要
+  # 項目を消す
+  {p} view memo.md --lossless | {p} set - 概要 --set a=1 | {p} set - 概要 --unset a
 """,
     "restore": """使用例:
   # 元に戻せる形で書き出してから、Markdown に戻す

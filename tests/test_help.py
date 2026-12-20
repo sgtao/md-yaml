@@ -23,7 +23,7 @@ OTHER = "# 別の資料\n\n## 補足\n\n補足の文\n"
 # md-yaml.py で起動したときは、起動に使ったパスのまま（どのフォルダからでも打てる）
 CALL = "python3 " + shlex.quote(TOOL)
 STARTS = [([TOOL], CALL), (["-m", "md_yaml"], "md-yaml")]
-COMMANDS = ["toc", "view", "show", "front", "restore"]
+COMMANDS = ["toc", "view", "show", "front", "set", "restore"]
 
 
 def help_text(start, args):
@@ -83,7 +83,7 @@ class Help(unittest.TestCase):
                         self.assertIn(f"{prog} {cmd} ", command)
                         out = self.sh(command, start, prog)
                         self.assertTrue(out.strip(), "何も出ない例")
-                        if " -i" in command:
+                        if " -i" in command and cmd == "front":
                             self.assertIn('title: "議事録"', out, "書き込まれていない")
 
     def test_help_explains_the_pitfalls(self):

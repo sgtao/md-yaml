@@ -1,5 +1,7 @@
 """set：view --lossless の YAML の節に項目を足し、restore で元に戻す。期待値は手で書く。"""
+import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -8,6 +10,14 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
+sys.path.insert(0, SRC)
+
+from md_yaml.yamlread import read  # noqa: E402
+
+RUBY = "/usr/bin/ruby"
+# 引用符、コロン、#、改行、タブ、行区切り、BOM、絵文字、日本語、バックスラッシュ
+SPECIAL_VALUES = ['a"b', "a: b # c", "# 見出し", "1 行目\n2 行目", "タブ\tあり", "a\u2028b\u2029c", "\ufeffx",
+                  "\x85\x7f", "絵文字😀", "  前後の空白  ", "\\n は改行でない", "'単引用'", "- [x] {y}", "true", ""]
 
 # 本文に、YAML の項目に見える行を入れる（書き換えが本文に触れないことを確かめる）
 MD = ("# T\n\n## 概要\n\n- id: \"h2@0003\"\n  title: 偽物\n  meta:\n\n"
@@ -137,6 +147,92 @@ class SetString(Base):
         self.assertIn('summary: "s"', self.read("new.yaml"))
 
 
+class ListAndUnset(Base):
+    def test_set_list_adds_and_replaces(self):
+        self.assertEqual(self.run_tool("set", "m.yaml", "手順", "--set", "keywords=old", "-i"), (0, "", ""))
+        self.assertEqual(self.run_tool("set", "m.yaml", "手順", "--set-list", "keywords=a,b c",
+                                       "--set-list", "none=", "-i"), (0, "", ""))
+        want = after_title(YAML, "h2@0003", [
+            "        meta:", '          keywords: ["a", "b c"]', "          none: []"])
+        self.assertEqual(self.read("m.yaml"), want)
+
+    def test_unset_removes_the_line_and_the_empty_meta(self):
+        self.run_tool("set", "m.yaml", "手順", "--set", "summary=s", "--set-list", "keywords=a,b", "-i")
+        self.assertEqual(self.run_tool("set", "m.yaml", "手順", "--unset", "summary", "-i"), (0, "", ""))
+        self.assertEqual(self.read("m.yaml"),
+                         after_title(YAML, "h2@0003", ["        meta:", '          keywords: ["a", "b"]']))
+        self.assertEqual(self.run_tool("set", "m.yaml", "手順", "--unset", "keywords", "-i"), (0, "", ""))
+        self.assertEqual(self.read("m.yaml"), YAML)
+
+    def test_removing_everything_gives_the_original_bytes(self):
+        for yaml_text in (YAML, YAML.replace("\n", "\r\n"), "\ufeff" + YAML):
+            with self.subTest(start=repr(yaml_text[:12])):
+                self.write("m.yaml", yaml_text)
+                for ref in ("h2@0002", "h3@0004", "h2@0005"):
+                    self.assertEqual(self.run_tool("set", "m.yaml", ref, "--set", "summary=s",
+                                                   "--set-list", "k=a,b", "-i"), (0, "", ""))
+                self.assertNotEqual(self.read("m.yaml"), yaml_text)
+                for ref in ("h2@0005", "h2@0002", "h3@0004"):
+                    self.assertEqual(self.run_tool("set", "m.yaml", ref, "--unset", "k",
+                                                   "--unset", "summary", "-i"), (0, "", ""))
+                self.assertEqual(self.read("m.yaml"), yaml_text)
+
+    def test_set_and_unset_in_one_command(self):
+        self.run_tool("set", "m.yaml", "手順", "--set", "a=1", "--set", "b=2", "-i")
+        self.assertEqual(self.run_tool("set", "m.yaml", "手順", "--unset", "a", "--set", "c=3", "-i"), (0, "", ""))
+        self.assertEqual(self.read("m.yaml"),
+                         after_title(YAML, "h2@0003", ["        meta:", '          b: "2"', '          c: "3"']))
+
+    def test_without_options_shows_the_items(self):
+        self.assertEqual(self.run_tool("set", "m.yaml", "手順"), (0, "", ""))
+        self.run_tool("set", "m.yaml", "手順", "--set", "summary=要約", "--set-list", "keywords=a,b", "-i")
+        before = self.read("m.yaml")
+        self.assertEqual(self.run_tool("set", "m.yaml", "h2@0003"),
+                         (0, 'summary: "要約"\nkeywords: ["a", "b"]\n', ""))
+        self.assertEqual(self.read("m.yaml"), before)
+
+
+class Values(Base):
+    def test_special_values_read_back(self):
+        args = ["set", "m.yaml", "手順"]
+        for i, value in enumerate(SPECIAL_VALUES):
+            args += ["--set", f"v{i}={value}"]
+        items = [x for x in SPECIAL_VALUES if "," not in x]
+        args += ["--set-list", "日本語=" + ",".join(items), "-i"]
+        self.assertEqual(self.run_tool(*args), (0, "", ""))
+        want = {f"v{i}": v for i, v in enumerate(SPECIAL_VALUES)}
+        want["日本語"] = items
+        node = read(self.read("m.yaml"), "m.yaml")["sections"][0]["sections"][1]
+        self.assertEqual(node["meta"], want)
+        self.assertEqual(self.run_tool("restore", "m.yaml")[:2], (0, MD))
+        if not os.path.exists(RUBY):
+            self.skipTest("/usr/bin/ruby が無い")
+        p = subprocess.run(
+            [RUBY, "-E", "utf-8", "-ryaml", "-rjson", "-e",
+             'print JSON.generate(YAML.load_file("m.yaml")["sections"][0]["sections"][1]["meta"])'],
+            cwd=self.d, capture_output=True)
+        self.assertEqual(p.returncode, 0, p.stderr.decode("utf-8", "replace"))
+        self.assertEqual(json.loads(p.stdout.decode("utf-8")), want)
+
+
+class Readme(Base):
+    def test_commands_in_the_section_run_as_written(self):
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
+            text = f.read()
+        section = text.split("\n## 節に項目を付ける\n", 1)[1].split("\n## ", 1)[0]
+        script = "\n".join(re.findall(r"^```bash\n(.*?)^```$", section, re.M | re.S))
+        for word in ("view ", "--set ", "--set-list ", "--unset ", "restore "):
+            self.assertIn(word, script)
+        memo = "# 打ち合わせ\n\n## 概要\n\nあ\n\n## 手順\n\nい\n"
+        self.write("memo.md", memo)
+        real = f"'{sys.executable}' -m md_yaml"
+        p = subprocess.run(["sh", "-e", "-c", script.replace("python3 md-yaml.py", real)], cwd=self.d,
+                           capture_output=True, env=dict(os.environ, PYTHONPATH=SRC))
+        self.assertEqual(p.returncode, 0, p.stderr.decode("utf-8", "replace"))
+        self.assertIn("summary:", p.stdout.decode("utf-8"))
+        self.assertEqual(self.read("memo-new.md"), memo)
+
+
 class Restore(Base):
     def roundtrip(self, md):
         self.write("m.md", md)
@@ -177,6 +273,12 @@ class Refused(Base):
         self.refused(["m.yaml", "準備", "--set", "a=1", "-i"], 1, "h3@0004, h2@0005")
         self.refused(["m.yaml", "手順", "--set", "a b=1", "-i"], 2, "項目名が使えない")
         self.refused(["m.yaml", "手順", "-i"], 2, "--set")
+        self.refused(["m.yaml", "手順", "--unset", "nothing", "-i"], 1, "項目がない: nothing")
+        self.refused(["m.yaml", "手順", "--set", "a=1", "--unset", "a", "-i"], 2, "両方")
+        self.refused(["m.yaml", "手順", "--set-list", "a b=1", "-i"], 2, "項目名が使えない")
+        self.refused(["m.yaml", "手順", "--unset", "a b", "-i"], 2, "項目名が使えない")
+        self.refused(["m.yaml", "手順", "--set", "novalue", "-i"], 2, "項目=値")
+        self.refused(["m.yaml", "手順", "--set", "a=1", "-i", "-o", "x.yaml"], 2, "-i")
         self.refused(["m.yaml", "手順", "--set", "a=1", "-a", "other.yaml"], 2, "set では -a を使えない")
         self.refused(["-", "手順", "--set", "a=1", "-i"], 2, "標準入力")
 
@@ -188,6 +290,9 @@ class Refused(Base):
         for added, word in (
                 (["        meta:", "          summary: 引用符なし"], "meta の値"),
                 (["        meta:", "          summary: 1"], "meta の値"),
+                (["        meta:", '          k: ["a", 1]'], "meta の値"),
+                (["        meta:", '          k: {"a": "b"}'], "meta の値"),
+                (["        meta:", "          - a"], "項目名: 値"),
                 (["        meta:"], "meta の中身がない"),
                 (["        meta:", '          summary: "a"', '          summary: "b"'], "同じ項目"),
                 (['        summary: "meta の外"'], "知らない項目")):
