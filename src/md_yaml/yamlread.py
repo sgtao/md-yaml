@@ -6,13 +6,25 @@ import json
 import re
 
 from .document import Fail
+from .frontmatter import KEY_OK
 
 TOP = ("file", "lossless", "partial", "bom", "newline", "final_newline", "front_matter_open",
        "front_matter_close", "front_matter_blank", "front_matter", "preamble", "sections")
-NODE = ("id", "level", "title", "heading", "line", "lines", "chars", "final_newline", "body", "sections")
+NODE = ("id", "level", "title", "heading", "line", "lines", "chars", "final_newline", "body", "sections",
+        "meta")
 KEY = re.compile(r"([a-z_]+):(?: (.*))?")
 AFTER_BREAK = re.compile(r"([\r\x85\u2028\u2029])  ")
 WORDS = {"true": True, "false": False, "null": None, "{}": {}, "[]": [], "crlf": "crlf"}
+
+
+class Mark:
+    """節 1 つの、書き換えに要る位置（行の番号は 0 始まり）。"""
+
+    def __init__(self, indent):
+        self.indent = indent  # 節の「項目: 値」の字下げ
+        self.title_end = None  # title の値の次の行
+        self.meta_lines = {}  # 項目名 → 行の番号
+        self.meta_end = None  # meta の最後の項目の次の行
 
 
 class Reader:
@@ -27,6 +39,7 @@ class Reader:
         self.lines = lines
         self.at = 0
         self.name = name
+        self.marks = {}  # id(節の dict) → Mark
 
     def fail(self, why):
         """今の行番号を付けて Fail にする。"""
@@ -36,6 +49,9 @@ class Reader:
         """字下げ indent の「項目: 値」を、浅くなるまで読む。first は「- 」の後ろの 1 項目目。"""
         found = {}
         pad = " " * indent
+        mark = Mark(indent)
+        if keys is NODE:
+            self.marks[id(found)] = mark
         while first is not None or (self.at < len(self.lines) and self.lines[self.at].startswith(pad)):
             rest = first if first is not None else self.lines[self.at][indent:]
             first = None
@@ -49,7 +65,37 @@ class Reader:
                 self.fail(f"知らない項目: {key}")
             if key in found:
                 self.fail(f"同じ項目が 2 回: {key}")
+            if key == "meta" and value is None:
+                found[key] = self.meta(indent + 2, mark)
+                continue
             found[key] = self.value(key, value, indent)
+            if key == "title":
+                mark.title_end = self.at
+        return found
+
+    def meta(self, indent, mark):
+        """meta: の下の「項目名: 値」を読む。値は、引用符つきの文字列。"""
+        self.at += 1
+        found = {}
+        pad = " " * indent
+        while self.at < len(self.lines) and self.lines[self.at].startswith(pad):
+            key, sep, value = self.lines[self.at][indent:].partition(": ")
+            if not sep or not KEY_OK.fullmatch(key):
+                self.fail("meta は「項目名: 値」の形で書く")
+            if key in found:
+                self.fail(f"同じ項目が 2 回: {key}")
+            try:
+                out = json.loads(value)
+            except ValueError:
+                out = None
+            if not isinstance(out, str):
+                self.fail(f"meta の値は引用符つきの文字列で書く: {key}")
+            found[key] = out
+            mark.meta_lines[key] = self.at
+            self.at += 1
+        if not found:
+            self.fail("meta の中身がない")
+        mark.meta_end = self.at
         return found
 
     def value(self, key, value, indent):
@@ -114,12 +160,14 @@ class Reader:
         return out
 
 
-def read(text, name):
-    """YAML の文字列を dict にする。読めなければ Fail。"""
+def read(text, name, marks=None):
+    """YAML の文字列を dict にする。読めなければ Fail。marks に dict を渡すと、節の位置（Mark）を足します。"""
     r = Reader(text, name)
     if "lossless: 1" not in r.lines:  # 通常の view の出力は、ここで断る
         raise Fail(f"{name}: view --lossless の出力ではない（lossless: 1 がない）")
     doc = r.mapping(0, TOP)
     if r.at < len(r.lines):
         r.fail("字下げか並びが違う")
+    if marks is not None:
+        marks.update(r.marks)
     return doc

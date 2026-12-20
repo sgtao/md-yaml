@@ -5,12 +5,13 @@
 """
 
 # 全体の --help（コマンドの一覧と、ほかの案内だけ）。手順は --prompt に出す
-TOP = """使い方: {prog} {toc,view,show,front,restore} ...
+TOP = """使い方: {prog} {toc,view,show,front,set,restore} ...
 Markdown の見出しを調べ、節を原文のまま抜き出して結合します。
   toc      ID 付きの見出し一覧を出す
   view     front matter と見出しの入れ子を YAML で出す
   show     節の Markdown を、そのまま出す
   front    front matter を見る、書き換える（-i で書き込む）
+  set      view --lossless の YAML の節に項目（summary など）を足す
   restore  view --lossless の YAML から Markdown に戻す
 
 共通のオプション: -o FILE（FILE に書く）、-a FILE（FILE の最後に足す）、
@@ -48,6 +49,9 @@ DESCRIPTIONS = {
              "指定があるときは、書き換えた後の文書の全体を出します。-i を付けると、ファイルに書き込みます。\n"
              "扱えるのは文字列と文字列の一覧だけです。書き換える項目の行にあるコメントは消えます。\n"
              "利用者のファイルに初めて -i で書くときは、先に写しで試します。",
+    "set": "節の下の meta: に、項目を足します。同じ名前があれば置き換えます。ほかの行は変えません。\n"
+           "-i を付けなければ、ファイルは変えずに、書き換えた YAML の全体を出します。\n"
+           "restore は meta を使いません（Markdown は変わりません）。",
     "restore": "view --lossless の YAML だけから Markdown を作ります。変えていなければ、元と同じバイトになります。\n"
                "通常の view の出力は読めません。本文に見出しを書き足すなど、構成が合わないときは止まります。\n"
                "直すのは body: |2+ の下の行（同じ字下げのまま）、title、level です。heading と |2+ の行は変えません。\n"
@@ -109,6 +113,12 @@ EXAMPLES = {
   {p} front memo.md --set title=議事録 -i
   # 標準入力から読む
   {p} front - --set title=議事録 < memo.md
+""",
+    "set": """使用例:
+  # 書き換えた YAML を確かめる（ファイルは変わらない）
+  {p} view memo.md --lossless -o memo.yaml && {p} set memo.yaml 概要 --set summary=要約
+  # YAML に書き込む
+  {p} view memo.md --lossless -o memo.yaml && {p} set memo.yaml 概要 --set summary=要約 -i
 """,
     "restore": """使用例:
   # 元に戻せる形で書き出してから、Markdown に戻す

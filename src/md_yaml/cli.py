@@ -4,9 +4,10 @@ import sys
 
 from . import __version__, output
 from .document import Fail, UsageFail, decode, find, load, parse, read_bytes, toc_lines
-from .frontmatter import _front_print_only, _split_set, apply_sets
+from .frontmatter import _check_item, _front_print_only, _split_set, apply_sets
 from .args import COMMANDS, build_parser, call, prog
 from .helptext import top_help
+from .meta import set_items
 from .prompttext import prompt_text
 from .restore import restore
 from .viewer import fixed_level, lossless_yaml, node_yaml, q, scalar_or_block, show, strip_blank
@@ -97,6 +98,29 @@ def cmd_front(a):
     return None
 
 
+def cmd_set(a):
+    """view --lossless の YAML の節に、項目を足す。-i で書いたときは None を返す。"""
+    if a.file == "-" and a.inplace:
+        raise UsageFail("標準入力（-）には -i を使えない")
+    if a.append is not None:
+        raise UsageFail("set では -a を使えない（YAML の後ろに足すと読めなくなる）")
+    if a.inplace and a.out is not None:
+        raise UsageFail("-i と -o は併用できない")
+    if not a.set:
+        raise UsageFail("--set 項目=値 を指定する")
+    items = [_split_set(s, "--set") for s in a.set]
+    for key, value in items:
+        _check_item(key, value)
+    data = sys.stdin.buffer.read() if a.file == "-" else read_bytes(a.file)
+    bom, lines = decode(data, a.file)
+    result = set_items("".join(lines), a.section, items, a.file)
+    if not a.inplace:
+        return ("\ufeff" if bom else "") + result
+    if result != "".join(lines):
+        output.replace_file(a.file, (("\ufeff" if bom else "") + result).encode("utf-8"))
+    return None
+
+
 def cmd_restore(a):
     """view --lossless の YAML から Markdown を組み立てる。注意は、書く前に標準エラーに出す。"""
     notes = []
@@ -124,7 +148,7 @@ def main(argv=None):
     try:
         output.check(a, a.files if cmd == "toc" else [a.file])
         text = {"toc": cmd_toc, "view": cmd_view, "show": cmd_show, "front": cmd_front,
-                "restore": cmd_restore}[cmd](a)
+                "set": cmd_set, "restore": cmd_restore}[cmd](a)
         if text is not None:
             output.emit(a, text)
         return 0

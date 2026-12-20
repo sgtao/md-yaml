@@ -33,6 +33,9 @@ def restore(data, name, notes=None):
     if SURROGATE.search(text):
         raise Fail(f"{name}: UTF-8 で書けない文字（対になっていない \\ud800〜\\udfff）がある")
     _verify(text, want, front_lines, partial, name)
+    annotated = sum("meta" in node for node in _every(y.get("sections")))
+    if annotated:
+        notes.append(f"{name} の meta の項目は Markdown に書きません（{annotated} 節）")
     return ("\ufeff" if y.get("bom") is True else "") + text
 
 
