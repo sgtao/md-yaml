@@ -131,7 +131,7 @@ CARRIED = [
     (136, "help:restore", "heading と |2+ の行は変えません"),
     (136, "prompt", "塊の末尾の空行も本文の一部"),
     (137, "help:restore", "入れ子（sections の位置）も合わせます"),
-    (138, "help:restore", "level・title・body の項目を sections に並べます"),
+    (138, "help:restore", "level・title・body の項目を並べます"),
     (139, "prompt", "本文に # の見出し行を書き足さない"),
     (140, "prompt", "理由と行番号を出して止まる"),
     (142, "help:restore", "戻し先に元のファイルを指定せず"),
@@ -168,6 +168,49 @@ class CarriedOver(unittest.TestCase):
         where = places()
         where["prompt"] = where["prompt"].replace("子の節は 2 回出る", "")
         self.assertEqual(carried_missing(where), [(60, "prompt", "子の節は 2 回出る")])
+
+
+def delete_section(yaml_text, start_id):
+    """--prompt に書いた消し方：- id: の行から、字下げが同じか浅い次の行の手前まで。空になった sections: も消す。"""
+    lines = yaml_text.split("\n")
+    at = next(i for i, x in enumerate(lines) if x.strip() == f'- id: "{start_id}"')
+    depth = len(lines[at]) - len(lines[at].lstrip())
+    end = at + 1
+    while end < len(lines) and (not lines[end].strip() or len(lines[end]) - len(lines[end].lstrip()) > depth):
+        end += 1
+    head, tail = lines[:at], lines[end:]
+    sibling = bool(tail) and len(tail[0]) - len(tail[0].lstrip()) == depth
+    if head[-1].strip() == "sections:" and not sibling:
+        head = head[:-1]
+    return "\n".join(head + tail)
+
+
+class DeletingSections(unittest.TestCase):
+    MD = "# T\n\n## A\n\na\n\n### A1\n\na1\n\n## B\n\nb\n"
+
+    def restore(self, text):
+        return subprocess.run([sys.executable, "-m", "md_yaml", "restore", "-"], input=text.encode("utf-8"),
+                              capture_output=True, env=dict(os.environ, PYTHONPATH=SRC))
+
+    def setUp(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        path = os.path.join(d, "m.md")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(self.MD)
+        self.yaml = run_tool(["view", path, "--lossless"]).stdout.decode("utf-8")
+
+    def test_the_written_way_restores(self):
+        for start, want in (("h2@0002", "# T\n\n## B\n\nb\n"), ("h3@0003", "# T\n\n## A\n\na\n\n## B\n\nb\n")):
+            with self.subTest(start=start):
+                p = self.restore(delete_section(self.yaml, start))
+                self.assertEqual((p.returncode, p.stdout.decode("utf-8")), (0, want), p.stderr.decode("utf-8"))
+
+    def test_stopping_at_the_next_section_fails(self):
+        # 前の書き方（次の節の手前まで）だと、子の節の行が残って止まる
+        lines = self.yaml.split("\n")
+        at, nxt = (next(i for i, x in enumerate(lines) if x.strip() == f'- id: "{n}"') for n in ("h2@0002", "h3@0003"))
+        self.assertNotEqual(self.restore("\n".join(lines[:at] + lines[nxt:])).returncode, 0)
 
 
 class ReadmePlugin(unittest.TestCase):

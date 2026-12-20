@@ -6,6 +6,7 @@
 
 # 全体の --help（コマンドの一覧と、ほかの案内だけ）。手順は --prompt に出す
 TOP = """使い方: {prog} {toc,view,show,front,restore} ...
+Markdown の見出しを調べ、節を原文のまま抜き出して結合します。
   toc      ID 付きの見出し一覧を出す
   view     front matter と見出しの入れ子を YAML で出す
   show     節の Markdown を、そのまま出す
@@ -51,7 +52,8 @@ DESCRIPTIONS = {
                "通常の view の出力は読めません。本文に見出しを書き足すなど、構成が合わないときは止まります。\n"
                "直すのは body: |2+ の下の行（同じ字下げのまま）、title、level です。heading と |2+ の行は変えません。\n"
                "level を変えるときは、入れ子（sections の位置）も合わせます。\n"
-               "節を消すには - id: から次の節の手前まで。足すには level・title・body の項目を sections に並べます。\n"
+               "節を消すには - id: の行から、字下げが同じか浅い次の行の手前まで（子の節も消えます）。\n"
+               "sections: の下が空になれば sections: の行も消します。足すには level・title・body の項目を並べます。\n"
                "戻し先に元のファイルを指定せず、別の名前に書いて、違いを確かめてから置き換えます。\n"
                "節を指定して出した YAML を元の文書に上書きすると、ほかの内容がなくなります。",
 }
