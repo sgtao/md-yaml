@@ -7,20 +7,19 @@ PROMPT = """md-yaml の使い方（LLM 向け）。使う前に読む。
 本文は書き写さずに、コマンドで元のファイルから取り出す。原文が 1 文字も変わらず、長い文書でも本文を読み込まずに済む。
 
 ## 始める
-1. {p} --version で版を確かめる。0.0.5 より古いときは、uv tool upgrade md-yaml を利用者に示し、
-   上げてよいかを聞く。断られたら、<コマンド> --help を読んで、入っている版で続ける。
-2. どのコマンドも、初めて使う前に {p} <コマンド> --help を読む（toc・view・show・front・restore）。
-   調べるだけ・確かめるだけの toc も同じ。
+どのコマンドも、初めて使う前に {p} <コマンド> --help を読む（toc・view・show・front・restore）。
+調べるだけ・確かめるだけの toc も同じ。
 
 ## 手順
 1. 調べる：本文を読む前に、まず {p} toc --help を読んでから、{p} toc FILE で見出しと ID を見る（ファイルは複数渡せる）。
    出力は「ID 見出し名 (L行番号)」で、深さは字下げで表す。節があるかどうかも、この一覧で確かめる。
 2. 抜き出す：{p} show FILE 節 で、ID か見出し名（完全一致）を指定する。複数の節は、指定した順に並ぶ。
    空白を含む名前とパスは引用符で囲む。--until 節 は、先頭から節の手前まで（front matter を含む）。
-   親と子の節を両方指定すると、子の節は 2 回出る。節の末尾の空行や区切り線（---）も、元のまま出る。
+   親と子の節を両方指定すると、子の節は 2 回出る。出力は必ず改行で終わる。節の末尾の空行や区切り線（---）も
+   元のまま出る（--until の範囲も、次の節の手前の空行や区切り線までを含む）。
 3. 結合する：最初の部分は -o、続きは -a で書く。区切り線（---）や空行は自動で入らないので、
    要るときだけ printf で足す。スクリプトには set -eu を付けて、途中で止まるようにする。
-4. 確かめる：できたファイルを {p} toc で見て、頼まれた節が頼まれた順にあるかを確かめてから報告する。
+4. 確かめる：できたファイルを {p} toc で見て、頼まれた節が、頼まれた順に、過不足なくあるかを確かめてから報告する。
    つなぎ目の空行を確かめる。
 5. front matter：{p} front FILE で見る。--set・--set-list は、-i がなければ書き換えた結果を出すだけ。
    利用者のファイルに初めて -i で書くときは、写しで試してから書く。
@@ -57,13 +56,13 @@ PROMPT = """md-yaml の使い方（LLM 向け）。使う前に読む。
 ## 終了コード
 0 は成功、1 は失敗（ない節、同じ名前の節、出力先がすでにある、読めない、など）、2 は引数の誤り。理由は標準エラーに出る。
 
-## 例（見本の memo.md と other.md で、そのまま実行できる）
+## 例（memo.md に「概要」「手順」「まとめ」、other.md に「補足」の節があるとき）
   {p} toc memo.md other.md
   {p} show memo.md 概要
-  {p} show memo.md --until 手順 -o joined.md -y && printf '\\n---\\n\\n' >> joined.md
+  {p} show memo.md --until 手順 -o joined.md && printf '\\n---\\n\\n' >> joined.md
   {p} show memo.md まとめ -a joined.md
   {p} show other.md 補足 -a joined.md
-  {p} front memo.md --set title=議事録 --set-list tags=会議,記録 -o memo-copy.md
+  cp memo.md memo-copy.md && {p} front memo-copy.md --set title=議事録 --set-list tags=会議,記録 -i
   {p} view memo.md --lossless -o memo.yaml && {p} restore memo.yaml -o memo-new.md
 """
 

@@ -9,7 +9,7 @@ description: Markdown の見出し構成を調べ、必要な節だけを原文�
 
 ## 始める
 
-1. `md-yaml --version` で版を確かめる。版が出ない、0.0.5 より古い、または `--prompt` がない（終了コード 2 で使い方が出る）ときは、利用者に `uv tool upgrade md-yaml` を示して、上げてよいかを聞く。断られたら、`md-yaml <コマンド> --help` を読んで、入っている版で続ける。
+1. `md-yaml --version` で版を確かめる。版が出ない、0.0.5 より古い、または `--prompt` がない（終了コード 2 で使い方が出る）ときは、利用者に `uv tool upgrade md-yaml` を示して、上げてよいかを聞く。断られたら、`md-yaml <コマンド> --help` を読んで、入っている版で続ける（`-o`・`-a` は 0.0.3 以上、`view --lossless`・`restore` は 0.0.4 以上）。
 2. `md-yaml --prompt` を実行して、出た手順に従う。
 3. どのコマンドも、初めて使う前に `md-yaml <コマンド> --help` を読む（toc・view・show・front・restore）。調べるだけの `toc` も同じ。
 
@@ -34,3 +34,4 @@ uv tool install https://github.com/sgtao/md-yaml/releases/latest/download/md-yam
 - 入れる・取得するコマンドは、利用者に確かめてから実行する。
 - restore の戻し先に元のファイルを指定しない。別の名前に書いて、違いを確かめてから置き換える。
 - `front` の `-i` は、先に写しで試してから書く。
+- 結果は `>` ではなく `-o`・`-a` で書く。`>` で入力と同じファイルを指定すると、中身が消える。

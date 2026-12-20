@@ -23,7 +23,7 @@ OTHER = "# 別の資料\n\n## 補足\n\n補足の文\n"
 # md-yaml.py で起動したときは、起動に使ったパスのまま（どのフォルダからでも打てる）
 CALL = "python3 " + shlex.quote(TOOL)
 STARTS = [([TOOL], CALL), (["-m", "md_yaml"], "md-yaml")]
-COMMANDS = ["toc", "view", "show", "front"]
+COMMANDS = ["toc", "view", "show", "front", "restore"]
 
 
 def help_text(start, args):

@@ -88,11 +88,11 @@ h1@0001 md-yaml (L1)
     h3@0011 節を組み合わせて 1 つのファイルにする (L164)
   h2@0012 LLM に頼むとき (L174)
   h2@0013 決まり (L227)
-  h2@0014 終了コード (L242)
-  h2@0015 検査 (L250)
-  h2@0016 制限 (L263)
-  h2@0017 ライブラリとして使う (L273)
-  h2@0018 ライセンス (L293)
+  h2@0014 終了コード (L243)
+  h2@0015 検査 (L251)
+  h2@0016 制限 (L264)
+  h2@0017 ライブラリとして使う (L274)
+  h2@0018 ライセンス (L294)
 ```
 
 ### 1 つの節を抜き出す
@@ -127,7 +127,7 @@ sections:
   - id: "h2@0016"
     level: 2
     title: "制限"
-    line: 263
+    line: 264
     lines: 9
     chars: 670
     body: |2-
@@ -232,7 +232,8 @@ md-yaml を使って、各週の報告から同じ節を集めるスクリプト
 - `front` は、指定した項目の行と、その値の続きの行だけを変えます。ほかの行は 1 バイトも変えません。項目がないときは front matter の最後に足し、front matter がない文書には先頭に作ります。書き換える項目の行の後ろのコメント（`title: a # memo` の `# memo`）と、値の中の字下げしたコメントは、古い値と一緒に消えます。
 - 値の続きは、字下げした行と `-` の行です。引用符や `[ ]`・`{ }` が閉じていないときは、行頭から始まる行も、閉じるまで値の続きとします。値の途中にある行頭のコメントは、消さずに書き換えた行の後ろに残します。引用符や括弧の閉じ方が YAML として正しくないときは、字下げと `-` の行だけを値とします。
 - `view` は、制御文字・U+00A0・U+2028・BOM など、そのままでは YAML が読めなくなる文字だけを `\uXXXX` の形にします。`front` が書く値も同じです。日本語や絵文字はそのまま出します。
-- `restore` の戻し先に元のファイルを指定すると、元の内容は置き換わります。別の名前に書いて違いを確かめてから置き換えます。ID を指定して出した YAML は選んだ節だけなので、元の文書に上書きすると、ほかの内容がなくなります（`restore` は注意を出します）。\n- `restore` は、読めない形、知らない項目、組み立てた見出しが YAML と合わない直し方（本文に見出しを書き足す、コードの囲みを閉じ忘れる、など）のときは、理由を出して何も書きません。`id`・`line`・`lines`・`chars`・`file` は使いません。`heading` は、元の見出し行の書き方です。`heading` が `title`・`level` と合わないとき（どれを直した場合も）は、`title` と `level` から `## 名前` の形で作り直し、標準エラーに注意を出します。名前を直すときは、`heading` ではなく `title` を直します。
+- `restore` の戻し先に元のファイルを指定すると、元の内容は置き換わります。別の名前に書いて違いを確かめてから置き換えます。ID を指定して出した YAML は選んだ節だけなので、元の文書に上書きすると、ほかの内容がなくなります（`restore` は注意を出します）。
+- `restore` は、読めない形、知らない項目、組み立てた見出しが YAML と合わない直し方（本文に見出しを書き足す、コードの囲みを閉じ忘れる、など）のときは、理由を出して何も書きません。`id`・`line`・`lines`・`chars`・`file` は使いません。`heading` は、元の見出し行の書き方です。`heading` が `title`・`level` と合わないとき（どれを直した場合も）は、`title` と `level` から `## 名前` の形で作り直し、標準エラーに注意を出します。名前を直すときは、`heading` ではなく `title` を直します。
 - `-a` は、ファイルの最後が改行でないときだけ、改行を 1 つ足してからつなぎます。空行や区切り線は足しません。
 - `-o` の確認は、端末で実行したときだけ出ます。スクリプトの中などで聞けないときは、書かずに止まります。上書きしても、権限・symlink・hard link を保ちます。読み取り専用のファイルは上書きしません。
 - `-o`・`-a` に `-` を書くと、標準出力に出します。
@@ -258,7 +259,7 @@ python3 -m unittest discover -s tests
 - `tests/test_md_yaml_speed.py` は、1 MB の見本で各コマンドが 2 秒以内に終わるかを確かめます。
 - `tests/test_readme.py` は、この README の使用例の出力が、実際の出力と同じかを確かめます。
 - `tests/test_api.py` は公開 API、`tests/test_help.py` は `--help` の使用例、`tests/test_yaml_safety.py` は特殊な文字と複数行の値（`ruby` がなければ一部を飛ばします）を確かめます。
-- `tests/test_output.py` は `-o`・`-a`・`-y`、`tests/test_levels_version.py` は `--fix-levels` と版、`tests/test_skill.py` は `SKILL.md` の命令の例、`tests/test_restore.py` は `view --lossless` と `restore` の往復、`tests/test_install.py` は `scripts/install.sh` を確かめます。
+- `tests/test_output.py` は `-o`・`-a`・`-y`、`tests/test_levels_version.py` は `--fix-levels` と版、`tests/test_prompt.py` は `--prompt` の例と `SKILL.md`・プラグインの設定、`tests/test_skill.py` はこの README の依頼文の例、`tests/test_restore.py` は `view --lossless` と `restore` の往復、`tests/test_install.py` は `scripts/install.sh` を確かめます。
 
 ## 制限
 

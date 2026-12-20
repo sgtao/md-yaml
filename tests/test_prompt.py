@@ -55,75 +55,119 @@ def run_tool(args, cwd=None):
 
 
 # 0.0.4 の SKILL.md の命令と注意の移し先（条件 3）。どれも、移し先の文に入っていること。
+# 移し先の対応表：(0.0.4 の SKILL.md の行番号, 移し先, そこにある語句)
+# 移し先は skill（SKILL.md）、prompt（--prompt）、help:<コマンド>（<コマンド> --help）。期待の語句は手で書く
 CARRIED = [
-    ("prompt", "--version で版を確かめる"),
-    ("prompt", "0.0.5 より古い"),
-    ("prompt", "uv tool upgrade md-yaml を利用者に示し"),
-    ("skill", "uv tool install https://github.com/sgtao/md-yaml/releases/latest/download/md-yaml.tar.gz"),
-    ("skill", "名前だけの `uv tool install md-yaml` や `uvx md-yaml` は使わない"),
-    ("skill", "uvx --isolated --refresh"),
-    ("skill", "入れる・取得するコマンドは、利用者に確かめてから実行する"),
-    ("prompt", "ID 見出し名 (L行番号)"),
-    ("prompt", "ファイルは複数渡せる"),
-    ("prompt", "ID か見出し名（完全一致）"),
-    ("prompt", "--until 節 は、先頭から節の手前まで"),
-    ("prompt", "子の節は 2 回出る"),
-    ("prompt", "区切り線（---）や空行は自動で入らない"),
-    ("prompt", "set -eu"),
-    ("prompt", "つなぎ目の空行を確かめる"),
-    ("prompt", "-y は、作り直してよい出力先だけに付ける"),
-    ("prompt", "-y を足さず、利用者に確かめる"),
-    ("prompt", "出力先のフォルダは作られない"),
-    ("prompt", "シェルの > は、出力先に入力と同じファイル名を書くと、中身が消えます。"),
-    ("prompt", "下線の見出し（Setext 形式）は対象外"),
-    ("prompt", "改行コードは元のまま"),
-    ("prompt", "拡張子が .md でないファイルは"),
-    ("prompt", "文字列と文字列の一覧だけ扱う"),
-    ("prompt", "写しで試してから書く"),
-    ("prompt", "--fix-levels で深さの飛びをつめる"),
-    ("prompt", "body: |2+"),
-    ("prompt", "heading は直さない"),
-    ("prompt", "summary など新しい項目は足せない"),
-    ("prompt", "0 は成功、1 は失敗"),
-    ("skill", "上書きしてよいかを確かめる"),
-    ("skill", "restore の戻し先に元のファイルを指定しない"),
-    ("skill", "python3 /path/to/md-yaml/md-yaml.py"),
-    ("skill", "版が上がらなければ、上の命令をもう一度実行する"),
-    ("skill", "`-y` を足さず、利用者に確かめる"),
-    ("prompt", "本文を読む前に、まず"),
-    ("prompt", "節があるかどうかも、この一覧で確かめる"),
-    ("prompt", "複数の節は、指定した順に並ぶ"),
-    ("prompt", "区切り線（---）も、元のまま出る"),
-    ("prompt", "-o はすでにあるファイルを聞かずに断り"),
-    ("prompt", "結果は > ではなく -o・-a で書く"),
-    ("prompt", "同じ名前の節が 2 つ以上あるときだけ ID を使う"),
-    ("prompt", "深さがそろわないことがある"),
-    ("prompt", "通常の view の出力は戻せない"),
-    ("prompt", "|2+ の行は変えない"),
-    ("prompt", "入れ子（sections の位置）も合わせる"),
-    ("prompt", "元の文書に上書きすると、ほかの内容がなくなる"),
-    ("prompt", "printf '\\n---\\n\\n' >> joined.md"),
-    ("prompt", "読めない"),
+    (8, "prompt", "原文が 1 文字も変わらず"),
+    (13, "skill", "md-yaml --version"),
+    (16, "skill", "`-o`・`-a` は 0.0.3 以上"),
+    (17, "skill", "`view --lossless`・`restore` は 0.0.4 以上"),
+    (18, "skill", "勝手に入れずに"),
+    (18, "skill", "python3 /path/to/md-yaml/md-yaml.py"),
+    (19, "skill", "md-yaml <コマンド> --help"),
+    (23, "skill", "https://docs.astral.sh/uv/"),
+    (26, "skill", "uv tool install https://github.com/sgtao/md-yaml/releases/latest/download/md-yaml.tar.gz"),
+    (29, "skill", "uv tool upgrade md-yaml"),
+    (29, "skill", "版が上がらなければ、上の命令をもう一度実行する"),
+    (30, "skill", "uvx --isolated --refresh --from"),
+    (30, "skill", "先に利用者に確かめる"),
+    (31, "skill", "名前だけの `uv tool install md-yaml` や `uvx md-yaml` は使わない"),
+    (37, "prompt", "本文を読む前に、まず"),
+    (40, "prompt", "toc memo.md other.md"),
+    (43, "help:toc", "ID 見出し名 (L行番号)"),
+    (43, "help:toc", "ファイル名の行で区切る"),
+    (45, "prompt", "節があるかどうかも、この一覧で確かめる"),
+    (45, "prompt", "同じ名前の節"),
+    (45, "prompt", "読めない"),
+    (49, "help:show", "節の範囲は、子の節までを含みます"),
+    (52, "help:show", "show memo.md 概要"),
+    (53, "help:show", "show memo.md h2@0004 手順"),
+    (54, "help:show", 'show memo.md "準備 と 確認"'),
+    (55, "help:show", "show memo.md --until 手順"),
+    (58, "prompt", "複数の節は、指定した順に並ぶ"),
+    (59, "help:show", "--until の範囲を先に出し"),
+    (60, "prompt", "子の節は 2 回出る"),
+    (61, "prompt", "出力は必ず改行で終わる"),
+    (61, "prompt", "--until の範囲も、次の節の手前の空行や区切り線までを含む"),
+    (61, "prompt", "つなぎ目の空行を確かめる"),
+    (65, "prompt", "最初の部分は -o、続きは -a で書く"),
+    (69, "prompt", "set -eu"),
+    (73, "prompt", "printf '\\n---\\n\\n' >> joined.md"),
+    (74, "prompt", "show memo.md まとめ -a joined.md"),
+    (75, "prompt", "show other.md 補足 -a joined.md"),
+    (77, "prompt", "できたファイルを"),
+    (80, "prompt", "途中で止まるようにする"),
+    (81, "skill", "`-y` は、作り直してよい出力先だけに付ける"),
+    (81, "skill", "上書きしてよいかを確かめる"),
+    (82, "prompt", "-o はすでにあるファイルを聞かずに断り"),
+    (82, "skill", "`-y` を足さず、利用者に確かめる"),
+    (83, "prompt", "mkdir -p"),
+    (84, "prompt", "結果は > ではなく -o・-a で書く"),
+    (85, "prompt", "自動で入らない"),
+    (86, "prompt", "空白を含む名前とパスは引用符で囲む"),
+    (90, "prompt", "頼まれた節が、頼まれた順に"),
+    (90, "prompt", "過不足なく"),
+    (94, "prompt", "同じ名前の節が 2 つ以上あるときだけ ID を使う"),
+    (94, "prompt", "使う直前の toc で確かめる"),
+    (95, "prompt", "深さがそろわないことがある"),
+    (96, "prompt", "CRLF と LF"),
+    (97, "prompt", "Setext"),
+    (101, "prompt", "写しで試してから書く"),
+    (104, "help:front", "--set title=議事録 --set-list tags=会議,記録"),
+    (105, "prompt", "cp memo.md memo-copy.md"),
+    (106, "help:front", "cp memo.md memo-copy.md"),
+    (107, "help:front", "front memo.md"),
+    (108, "help:front", "--set title=議事録 -i"),
+    (111, "help:front", "書き換える項目の行にあるコメントは消えます"),
+    (111, "help:front", "文字列と文字列の一覧だけ"),
+    (115, "help:view", "指定すればその節（子の節を含む）だけを出します"),
+    (118, "help:view", "-o memo.yaml"),
+    (119, "help:view", "view memo.md 概要 --fix-levels"),
+    (122, "help:view", "id（元の Markdown の見出しを指す）は変えません"),
+    (126, "prompt", "通常の view の出力は戻せない"),
+    (129, "prompt", "view memo.md --lossless -o memo.yaml"),
+    (130, "prompt", "restore memo.yaml -o memo-new.md"),
+    (131, "prompt", "戻したら toc で確かめる"),
+    (136, "help:restore", "heading と |2+ の行は変えません"),
+    (136, "prompt", "塊の末尾の空行も本文の一部"),
+    (137, "help:restore", "入れ子（sections の位置）も合わせます"),
+    (138, "help:restore", "level・title・body の項目を sections に並べます"),
+    (139, "prompt", "本文に # の見出し行を書き足さない"),
+    (140, "prompt", "理由と行番号を出して止まる"),
+    (142, "help:restore", "戻し先に元のファイルを指定せず"),
+    (142, "help:restore", "元の文書に上書きすると、ほかの内容がなくなります"),
+    (146, "prompt", "終了コード"),
 ]
+# 本文の行（見出し・空行・``` と、命令でないスクリプトの 1・2 行目を除く）。どれも対応表に要る
+OLD_LINES = [8, 13, 16, 17, 18, 19, 23, 26, 29, 30, 31, 37, 40, 43, 45, 49, 52, 53, 54, 55, 58, 59, 60, 61,
+             65, 69, 73, 74, 75, 77, 80, 81, 82, 83, 84, 85, 86, 90, 94, 95, 96, 97, 101, 104, 105, 106,
+             107, 108, 111, 115, 118, 119, 122, 126, 129, 130, 131, 136, 137, 138, 139, 140, 142, 146]
 
 
-def carried_missing(prompt_text, skill_text):
-    """移し先に無い項目の一覧。空なら、すべて移っている。"""
-    where = {"prompt": prompt_text, "skill": skill_text}
-    return [(w, p) for w, p in CARRIED if p not in where[w]]
+def places():
+    """対応表の移し先ごとの今の文。"""
+    out = {"skill": read("skills", "md-yaml", "SKILL.md"),
+           "prompt": run_tool(["--prompt"]).stdout.decode("utf-8")}
+    for cmd in COMMANDS:
+        out["help:" + cmd] = run_tool([cmd, "--help"]).stdout.decode("utf-8")
+    return out
+
+
+def carried_missing(where):
+    return [(n, w, p) for n, w, p in CARRIED if p not in where[w]]
 
 
 class CarriedOver(unittest.TestCase):
     def test_every_instruction_has_a_new_place(self):
-        prompt = run_tool(["--prompt"]).stdout.decode("utf-8")
-        skill = read("skills", "md-yaml", "SKILL.md")
-        self.assertEqual(carried_missing(prompt, skill), [])
+        self.assertEqual(carried_missing(places()), [])
+
+    def test_every_old_line_is_in_the_table(self):
+        self.assertEqual(sorted({n for n, _, _ in CARRIED}), OLD_LINES)
 
     def test_a_missing_place_is_caught(self):
-        prompt = run_tool(["--prompt"]).stdout.decode("utf-8")
-        skill = read("skills", "md-yaml", "SKILL.md")
-        broken = prompt.replace("子の節は 2 回出る", "")
-        self.assertEqual(carried_missing(broken, skill), [("prompt", "子の節は 2 回出る")])
+        where = places()
+        where["prompt"] = where["prompt"].replace("子の節は 2 回出る", "")
+        self.assertEqual(carried_missing(where), [(60, "prompt", "子の節は 2 回出る")])
 
 
 class ReadmePlugin(unittest.TestCase):
