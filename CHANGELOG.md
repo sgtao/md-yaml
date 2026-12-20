@@ -1,11 +1,11 @@
 # CHANGELOG
 
-## 0.0.4 - 未リリース
+## 0.0.4 - 2026-12-20
 
 ### 追加
 
 - `view --lossless`：Markdown に戻せる形の YAML を出します。本文の前後の空行、見出し行の書き方、改行コード（CRLF）、BOM、末尾の改行の有無、front matter の区切りも残します。ID を指定すると、その節だけを出します。
-- `restore FILE`：`view --lossless` の YAML から Markdown を作ります（`-` で標準入力。`-o`・`-a`・`-y` も使えます）。YAML を直していなければ、元の文書と 1 バイトも違いません。ID を指定して出した YAML からは、同じ節を `show` で出したのと同じ内容になります。
+- `restore FILE`：`view --lossless` の YAML から Markdown を作ります（`-` で標準入力。`-o`・`-a`・`-y` も使えます）。YAML を直していなければ、元の文書と 1 バイトも違いません。ID を指定して出した YAML からは、同じ節を `show` で出したのと同じ内容になります。YAML の本文の直し、節の削除・追加、名前と深さの直しは、戻した Markdown に反映します。読めない形や、見出しの構成が合わない直し方は、何も書かずに止まります。節だけの YAML を戻すときと、元の見出し行を使わずに作り直すときは、標準エラーに注意を出します。
 - スキル用のインストーラー `scripts/install.sh`：md-yaml のスキル（`SKILL.md`）を、各ツールのスキルのフォルダに入れたり消したりします。対象は Claude Code（既定）・Codex や Gemini 向けの `~/.agents`・GitHub Copilot・Antigravity で、利用者全体かプロジェクトの中を選べます。`--zip` で Claude.ai などに上げる ZIP を作り、`--dry-run` で配置先を先に確かめられます。`md-yaml` コマンドは入りません。
 
 ### 変更

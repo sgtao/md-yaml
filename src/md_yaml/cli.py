@@ -98,9 +98,12 @@ def cmd_front(a):
 
 
 def cmd_restore(a):
-    """view --lossless の YAML から Markdown を組み立てる。"""
-    data = sys.stdin.buffer.read() if a.file == "-" else read_bytes(a.file)
-    return restore(data, a.file)
+    """view --lossless の YAML から Markdown を組み立てる。注意は、書く前に標準エラーに出す。"""
+    notes = []
+    text = restore(sys.stdin.buffer.read() if a.file == "-" else read_bytes(a.file), a.file, notes)
+    for note in notes:
+        print(f"md-yaml: 注意: {note}", file=sys.stderr)
+    return text
 
 
 COMMANDS = {

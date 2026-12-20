@@ -39,6 +39,8 @@ class Reader:
         while first is not None or (self.at < len(self.lines) and self.lines[self.at].startswith(pad)):
             rest = first if first is not None else self.lines[self.at][indent:]
             first = None
+            if not rest.strip():
+                self.fail("ここに空行は置けない")
             m = KEY.fullmatch(rest)
             if not m:
                 self.fail("「項目: 値」の形でない")
@@ -101,6 +103,8 @@ class Reader:
 
     def items(self, indent):
         """節の list を読む。"""
+        if indent > 2 + 4 * 5:  # 見出しは h6 までなので、入れ子は 6 段まで
+            self.fail("sections の入れ子が深すぎる")
         pad = " " * indent + "- "
         out = []
         while self.at < len(self.lines) and self.lines[self.at].startswith(pad):

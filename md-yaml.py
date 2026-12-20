@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """md-yaml: Markdown の見出し構成を YAML で見て、節を ID か見出し名で抜き出す。
 
-コマンド：toc・view・show・front（使い方は README.md）。
+コマンド：toc・view・show・front・restore（使い方は README.md）。
 標準ライブラリだけで書く（Python 3.9 以上）。
 """
 import os

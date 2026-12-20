@@ -150,7 +150,9 @@ def _subtree(doc, nid):
     return [n for n in doc.nodes if node.start <= n.start < node.end]
 
 
-class Command(unittest.TestCase):
+class Tool(unittest.TestCase):
+    """一時フォルダと、コマンドの実行。"""
+
     def setUp(self):
         self.dir = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.dir)
@@ -166,6 +168,8 @@ class Command(unittest.TestCase):
         p = subprocess.run([sys.executable, TOOL, *args], input=stdin, capture_output=True)
         return p.returncode, p.stdout, p.stderr.decode("utf-8")
 
+
+class Command(Tool):
     def test_same_steps_as_a_user(self):
         data = variants(SAMPLES["plain"])["crlf"]
         a = self.path("a.md", data)
@@ -196,6 +200,116 @@ class Command(unittest.TestCase):
     def test_output_cannot_be_the_input(self):
         y = self.path("a.yaml", lossless(b"# a\n").encode("utf-8"))
         self.assertEqual(self.run_tool("restore", y, "-o", y, "-y")[0], 2)
+
+
+# 直す前の文書。下の 4 つの直し方で、戻した結果を手で書いた Markdown と比べる
+BEFORE = "---\ntitle: a\n---\n# 題\n\n## 概要\n\n目的の文\n\n## 手順 ##\n\n手順の文\n"
+
+
+class Edited(unittest.TestCase):
+    """view --lossless の YAML を直して戻す。"""
+
+    def setUp(self):
+        self.text = lossless(BEFORE.encode("utf-8"))
+
+    def edit(self, old, new):
+        self.assertEqual(self.text.count(old), 1, old)
+        self.text = self.text.replace(old, new)
+
+    def result(self):
+        return back(self.text).decode("utf-8")
+
+    def block(self, title):
+        """title の節の、YAML の上での始まりから次の節の手前まで。"""
+        start = self.text.rindex("      - id:", 0, self.text.index(f'title: "{title}"'))
+        end = self.text.find("      - id:", start + 1)
+        return self.text[start:end if end >= 0 else len(self.text)]
+
+    def test_edited_body(self):
+        self.edit("          目的の文\n", "          直した文\n          2 行目\n")
+        self.assertEqual(self.result(), BEFORE.replace("目的の文\n", "直した文\n2 行目\n"))
+
+    def test_removed_section(self):
+        self.edit(self.block("概要"), "")
+        self.assertEqual(self.result(), "---\ntitle: a\n---\n# 題\n\n## 手順 ##\n\n手順の文\n")
+
+    def test_added_section(self):
+        self.text += '      - level: 2\n        title: "追加"\n        body: |2+\n\n          足した文\n'
+        self.assertEqual(self.result(), BEFORE + "## 追加\n\n足した文\n")
+
+    def test_rebuilt_heading_is_reported(self):
+        """heading の行を使わないときは、黙らずに知らせる。"""
+        self.edit('heading: "## 手順 ##"', 'heading: "## 目的 ##"')
+        notes = []
+        out = restore(self.text.encode("utf-8"), "a.yaml", notes)
+        self.assertIn("\n## 手順\n", out)
+        self.assertEqual(len(notes), 1, notes)
+        self.assertIn("## 目的 ##", notes[0])
+
+    def test_renamed_title_and_level(self):
+        self.edit('title: "手順"', 'title: "進め方"')  # 原文の見出し行（## 手順 ##）は使わなくなる
+        self.edit('level: 2\n        title: "概要"', 'level: 3\n        title: "まとめ"')
+        self.assertEqual(self.result(), BEFORE.replace("## 手順 ##", "## 進め方").replace("## 概要", "### まとめ"))
+
+
+class Notes(Tool):
+    def test_partial_yaml_is_reported_before_writing(self):
+        """節だけの YAML は、全体ではないことを知らせる。"""
+        a = self.path("a.md", BEFORE.encode("utf-8"))
+        y = self.path("a.yaml")
+        self.run_tool("view", a, "概要", "--lossless", "-o", y)
+        code, out, err = self.run_tool("restore", y)
+        self.assertEqual((code, out), (0, "## 概要\n\n目的の文\n\n".encode("utf-8")))
+        self.assertIn("選んだ節だけ", err)
+
+    def test_deep_nesting_is_refused_without_a_traceback(self):
+        lines = ["file: \"a.md\"", "lossless: 1", "front_matter: null", "sections:"]
+        for k in range(400):
+            pad = " " * (2 + 4 * k)
+            lines += [f"{pad}- level: 1", f'{pad}  title: "x"', f"{pad}  sections:"]
+        code, out, err = self.run_tool("restore", "-", stdin=("\n".join(lines) + "\n").encode("utf-8"))
+        self.assertEqual((code, out), (1, b""))
+        self.assertNotIn("Traceback", err)
+        self.assertIn("入れ子が深すぎる", err)
+
+
+class Refused(Tool):
+    """読めない YAML や、構成が合わない直し方は、理由を出して何も書かない。"""
+
+    def cases(self):
+        y = lossless(BEFORE.encode("utf-8"))
+        swaps = {
+            "引用符のない名前": ('title: "概要"', "title: 概要", "値の形が違う"),
+            "知らない項目": ('title: "概要"', 'title: "概要"\n        summary: "x"', "知らない項目: summary"),
+            "塊の指定を変えた": ("body: |2+\n\n          目的の文", "body: |2-\n\n          目的の文", "値の形が違う"),
+            "字下げが足りない": ("          目的の文", "      目的の文", "読めない YAML"),
+            "同じ項目が 2 回": ('title: "概要"', 'title: "概要"\n        title: "b"', "同じ項目が 2 回"),
+            "深さが範囲外": ('level: 2\n        title: "概要"', 'level: 7\n        title: "概要"', "level"),
+            "本文に見出し": ("          目的の文", "          ## 書き足し", "見出しが YAML と合わない"),
+            "閉じない囲み": ("          目的の文", "          ```", "見出しが YAML と合わない"),
+            "入れ子と深さが違う": ('level: 2\n        title: "概要"', 'level: 1\n        title: "概要"', "見出しが YAML と合わない"),
+            "front がない": ("front_matter:\n  title: a\n", "", "front_matter がない"),
+            "区切りが数": ("front_matter:\n", "front_matter_open: 3\nfront_matter:\n", "front_matter_open"),
+            "真偽が文字列": ("lossless: 1\n", 'lossless: 1\nbom: "true"\n', "bom"),
+            "対でない代用符号": ('title: "概要"', 'title: "\\ud800"', "UTF-8 で書けない"),
+            "全体に partial を足した": ("lossless: 1\n", "lossless: 1\npartial: true\n", "partial"),
+            "見出し行に改行": ('heading: "## 手順 ##"', 'heading: "## 手順 ##\\n"', "heading"),
+            "間の空行": ("lossless: 1\n", "lossless: 1\n\n", "空行は置けない"),
+        }
+        for name, (old, new, reason) in swaps.items():
+            self.assertEqual(y.count(old), 1, name)
+            yield name, y.replace(old, new), reason
+
+    def test_target_is_not_touched(self):
+        out = self.path("b.md", b"keep\n")
+        for name, text, reason in self.cases():
+            with self.subTest(name=name):
+                code, stdout, err = self.run_tool("restore", self.path("a.yaml", text.encode("utf-8")), "-o", out, "-y")
+                self.assertEqual((code, stdout), (1, b""), err)
+                self.assertIn(reason, err)
+                self.assertNotIn("Traceback", err)
+                with open(out, "rb") as f:
+                    self.assertEqual(f.read(), b"keep\n")
 
 
 if __name__ == "__main__":
