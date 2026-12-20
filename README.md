@@ -9,7 +9,20 @@ Markdown の見出し構成を YAML で見て、節を ID か見出し名で抜�
 
 ## 入れ方と起動
 
-このリポジトリを手元に置いて、次のどれかで起動します。
+[uv](https://docs.astral.sh/uv/) があれば、リポジトリを取得せずに入れられます。次のどちらかを実行すると、`md-yaml` コマンドが使えるようになります。
+
+```bash
+uv tool install https://github.com/sgtao/md-yaml/releases/download/v0.0.3/md_yaml-0.0.3-py3-none-any.whl   # リリースの wheel から
+uv tool install git+https://github.com/sgtao/md-yaml@v0.0.3                                                # タグから（git が必要）
+```
+
+- 入れずに使うときは、`uvx --from git+https://github.com/sgtao/md-yaml@v0.0.3 md-yaml --help` のように起動します。
+- PyPI には公開していないので、`uv tool install md-yaml` のように名前だけでは入りません。
+- URL とタグには版が入っています。別の版にするときは、版を書き換えて、同じ命令をもう一度実行します。
+- 入れた後に `md-yaml` が見つからないときは、`uv tool update-shell` を実行して、端末を開き直します。
+- 消すときは `uv tool uninstall md-yaml` を実行します。
+
+リポジトリを手元に置くときは、次のどれかで起動します。
 
 ```bash
 python3 md-yaml.py --help                        # 何も入れずに、このフォルダの md-yaml.py を起動する
@@ -60,21 +73,21 @@ $ python3 md-yaml.py toc README.md
 h1@0001 md-yaml (L1)
   h2@0002 必要なもの (L6)
   h2@0003 入れ方と起動 (L10)
-  h2@0004 使い方 (L23)
-  h2@0005 使用例 (L52)
-    h3@0006 見出しの一覧を見る (L56)
-    h3@0007 1 つの節を抜き出す (L80)
-    h3@0008 先頭から 1 つの節の手前まで出す (L89)
-    h3@0009 節を YAML で見る (L99)
-    h3@0010 front matter を足した結果を確かめる (L121)
-    h3@0011 節を組み合わせて 1 つのファイルにする (L142)
-  h2@0012 LLM に頼むとき (L152)
-  h2@0013 決まり (L178)
-  h2@0014 終了コード (L192)
-  h2@0015 検査 (L200)
-  h2@0016 制限 (L213)
-  h2@0017 ライブラリとして使う (L221)
-  h2@0018 ライセンス (L241)
+  h2@0004 使い方 (L36)
+  h2@0005 使用例 (L65)
+    h3@0006 見出しの一覧を見る (L69)
+    h3@0007 1 つの節を抜き出す (L93)
+    h3@0008 先頭から 1 つの節の手前まで出す (L102)
+    h3@0009 節を YAML で見る (L112)
+    h3@0010 front matter を足した結果を確かめる (L134)
+    h3@0011 節を組み合わせて 1 つのファイルにする (L155)
+  h2@0012 LLM に頼むとき (L165)
+  h2@0013 決まり (L191)
+  h2@0014 終了コード (L205)
+  h2@0015 検査 (L213)
+  h2@0016 制限 (L226)
+  h2@0017 ライブラリとして使う (L234)
+  h2@0018 ライセンス (L254)
 ```
 
 ### 1 つの節を抜き出す
@@ -107,7 +120,7 @@ sections:
   - id: "h2@0016"
     level: 2
     title: "制限"
-    line: 213
+    line: 226
     lines: 7
     chars: 414
     body: |2-
