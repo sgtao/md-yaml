@@ -11,7 +11,7 @@ description: Markdown の見出し構成を調べ、必要な節だけを原文�
 
 1. `md-yaml --version` で版を確かめる。版が出ない、0.0.5 より古い、または `--prompt` がない（終了コード 2 で使い方が出る）ときは、利用者に `uv tool upgrade md-yaml` を示して、上げてよいかを聞く。断られたら、`md-yaml <コマンド> --help` を読んで、入っている版で続ける。
 2. `md-yaml --prompt` を実行して、出た手順に従う。
-3. 使うコマンドは、初めて使う前に `md-yaml <コマンド> --help` を読む（toc・view・show・front・restore）。
+3. どのコマンドも、初めて使う前に `md-yaml <コマンド> --help` を読む（toc・view・show・front・restore）。調べるだけの `toc` も同じ。
 
 コマンドがないときは、勝手に入れずに、下の入れ方を示して利用者に確かめる。md-yaml のフォルダが手元にあれば、`python3 /path/to/md-yaml/md-yaml.py` で同じことができる。
 
