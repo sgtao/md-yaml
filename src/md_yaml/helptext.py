@@ -48,6 +48,8 @@ DESCRIPTIONS = {
             "節も指定すると、--until の範囲を先に出し、そのあと節を出します。",
     "front": "--set も --set-list もないときは、front matter の中身を出します。\n"
              "指定があるときは、書き換えた後の文書の全体を出します。-i を付けると、ファイルに書き込みます。",
+    "restore": "view --lossless の YAML だけから Markdown を作ります。変えていなければ、元と同じバイトになります。\n"
+               "通常の view の出力は読めません。本文に見出しを書き足すなど、構成が合わないときは止まります。",
 }
 
 # 各コマンドの --help の、最後に出す
@@ -69,6 +71,8 @@ EXAMPLES = {
   {p} view memo.md 手順
   # 見出しの深さの飛びをつめて、YAML ファイルに書く
   {p} view memo.md --fix-levels -o memo.yaml
+  # restore で元に戻せる形で出す
+  {p} view memo.md --lossless
 """,
     "show": """使用例:
   # 見出し名で 1 つの節
@@ -95,5 +99,11 @@ EXAMPLES = {
   {p} front memo.md --set title=議事録 -i
   # 標準入力から読む
   {p} front - --set title=議事録 < memo.md
+""",
+    "restore": """使用例:
+  # 元に戻せる形で書き出してから、Markdown に戻す
+  {p} view memo.md --lossless -o memo.yaml && {p} restore memo.yaml
+  # 戻した結果を、別のファイルに書く
+  {p} view memo.md --lossless | {p} restore - -o copy.md
 """,
 }

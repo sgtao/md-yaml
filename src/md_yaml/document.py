@@ -47,8 +47,9 @@ class Node:
 class Doc:
     """読み込んだ文書。行と、front matter と、見出しの木を持つ。"""
 
-    def __init__(self, path, lines):
+    def __init__(self, path, lines, bom=False):
         self.path = path
+        self.bom = bom
         self.lines = lines
         self.fm = None  # front matter の中身の行（なければ None）
         self.fm_end = 0  # front matter の終わりの次の添字
@@ -140,7 +141,8 @@ def decode(data, path):
 
 def parse(path, data):
     """読み込んだバイト列を解析して Doc にする。"""
-    return Doc(path, decode(data, path)[1])
+    bom, lines = decode(data, path)
+    return Doc(path, lines, bom)
 
 
 def load(path):

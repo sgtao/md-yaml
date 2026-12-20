@@ -1,6 +1,6 @@
-"""view の YAML の書き出しと、show の本文の切り出し。"""
-from .document import Doc, UsageFail, content, find
-from .yamltext import SPECIAL, quote as q
+"""view の YAML の書き出し（通常と、元に戻せる形）と、show の本文の切り出し。"""
+from .document import HEAD, Doc, UsageFail, content, find
+from .yamltext import SPECIAL, indent_after_breaks, quote as q
 
 
 def scalar_or_block(key, lines, ind, out):
@@ -46,6 +46,99 @@ def node_yaml(doc, node, ind, out, level=None):
         out.append(f"{i}sections:")
         for kid in node.kids:
             node_yaml(doc, kid, i + "  ", out, level and level + 1)
+
+
+def newline_of(lines):
+    """すべての改行が CRLF なら CRLF、そうでなければ LF（混ざった文書の CR は本文に残す）。"""
+    ends = [x for x in lines if x.endswith("\n")]
+    return "\r\n" if ends and all(x.endswith("\r\n") for x in ends) else "\n"
+
+
+def canonical_heading(level, title):
+    """名前と深さから作る見出し行。"""
+    return "#" * level + (f" {title}" if title else "")
+
+
+def heading_of(line):
+    """見出し行なら (深さ, 名前)、そうでなければ None。"""
+    h = HEAD.match(content(line))
+    return (len(h.group(1)), h.group(2) or "") if h else None
+
+
+def keep_block(key, lines, ind, out):
+    """行を 1 つも落とさずに書く。|2+ の塊か、危ない文字があれば改行も含む 1 行の文字列。"""
+    if not lines:
+        return
+    text = "".join(x + "\n" for x in lines)
+    if SPECIAL.search(text):
+        out.append(f"{ind}{key}: {q(text)}")
+        return
+    out.append(f"{ind}{key}: |2+")
+    out.extend((ind + "  " + x) if x else "" for x in lines)
+
+
+def lossless_yaml(doc, name, refs=()):
+    """restore で元に戻せる形の YAML を返す。refs を指定すると、その節だけを出す。"""
+    nl = newline_of(doc.lines)
+    raw = [x[:-len(nl)] if x.endswith(nl) else x for x in doc.lines]
+    unterminated = bool(doc.lines) and not doc.lines[-1].endswith("\n")
+    open_end = bool(doc.lines) and not doc.lines[-1].endswith(nl)
+    out = [f"file: {q(name)}", "lossless: 1"]
+    if refs:
+        out.append("partial: true")
+    elif doc.bom:
+        out.append("bom: true")
+    if nl == "\r\n":
+        out.append("newline: crlf")
+    if not refs:
+        if open_end or not doc.lines:
+            out.append("final_newline: false")
+        _lossless_front(doc, raw, out)
+        keep_block("preamble", raw[doc.fm_end:doc.nodes[0].start if doc.nodes else len(raw)], "", out)
+    nodes = [find(doc, r) for r in refs] if refs else doc.top
+    out.append("sections:" if nodes else "sections: []")
+    for node in nodes:
+        _lossless_node(doc, node, raw, "  ", out, refs and unterminated)
+    return "\n".join(out) + "\n"
+
+
+def _lossless_front(doc, raw, out):
+    """front matter を書く。区切りが --- でないときや、空行だけのときは、その原文も残す。"""
+    if doc.fm is None:
+        out.append("front_matter: null")
+        return
+    for key, line in (("front_matter_open", raw[0]), ("front_matter_close", raw[doc.fm_end - 1])):
+        if line != "---":
+            out.append(f"{key}: {q(line)}")
+    body = raw[1:doc.fm_end - 1]
+    if not "".join(body).strip():
+        if body:
+            out.append("front_matter_blank: " + q("".join(x + "\n" for x in body)))
+        out.append("front_matter: {}")
+        return
+    out.append("front_matter:")
+    out.extend("  " + indent_after_breaks(x, "  ") for x in body)
+
+
+def _lossless_node(doc, node, raw, ind, out, mark_end):
+    """節 1 つを、子の節まで含めて、見出し行と本文の原文が分かる形で書く。"""
+    i = ind + "  "
+    lines = doc.lines[node.start + 1:node.body_end]
+    out.append(f"{ind}- id: {q(node.id)}")
+    out.append(f"{i}level: {node.level}")
+    out.append(f"{i}title: {q(node.title)}")
+    if raw[node.start] != canonical_heading(node.level, node.title):
+        out.append(f"{i}heading: {q(raw[node.start])}")
+    out.append(f"{i}line: {node.start + 1}")
+    out.append(f"{i}lines: {len(lines)}")
+    out.append(f"{i}chars: {sum(len(content(x)) for x in lines)}")
+    if mark_end and node.body_end == len(doc.lines):
+        out.append(f"{i}final_newline: false")
+    keep_block("body", raw[node.start + 1:node.body_end], i, out)
+    if node.kids:
+        out.append(f"{i}sections:")
+        for kid in node.kids:
+            _lossless_node(doc, kid, raw, i + "  ", out, mark_end)
 
 
 def show(doc, *names, until=None):

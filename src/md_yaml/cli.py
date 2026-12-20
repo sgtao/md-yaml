@@ -8,7 +8,8 @@ from . import __version__, output
 from .document import Fail, UsageFail, decode, find, load, parse, read_bytes, toc_lines
 from .frontmatter import _front_print_only, _split_set, apply_sets
 from .helptext import DESCRIPTIONS, EXAMPLES, FLOW
-from .viewer import fixed_level, node_yaml, q, scalar_or_block, show, strip_blank
+from .restore import restore
+from .viewer import fixed_level, lossless_yaml, node_yaml, q, scalar_or_block, show, strip_blank
 from .yamltext import indent_after_breaks
 
 
@@ -38,7 +39,11 @@ def cmd_toc(a):
 
 def cmd_view(a):
     """front matter と見出しの入れ子を YAML で出す。"""
+    if a.lossless and a.fix_levels:
+        raise UsageFail("--lossless と --fix-levels は併用できない")
     doc = _open(a.file)
+    if a.lossless:
+        return lossless_yaml(doc, a.file, a.ids)
     out = [f"file: {q(a.file)}"]
     if a.ids:
         nodes = [find(doc, r) for r in a.ids]
@@ -92,11 +97,18 @@ def cmd_front(a):
     return None
 
 
+def cmd_restore(a):
+    """view --lossless の YAML から Markdown を組み立てる。"""
+    data = sys.stdin.buffer.read() if a.file == "-" else read_bytes(a.file)
+    return restore(data, a.file)
+
+
 COMMANDS = {
     "toc": "ID 付きの見出し一覧を出す",
     "view": "front matter と見出しの入れ子を YAML で出す（ID で節だけ指定可）",
     "show": "節の Markdown を、そのまま出す",
     "front": "front matter を見る、項目を追加・編集する（-i で書き込む）",
+    "restore": "view --lossless の YAML から Markdown に戻す",
 }
 
 
@@ -127,6 +139,9 @@ def build_parser(cmd):
         p.add_argument("file", metavar="FILE", help="Markdown のファイル")
         p.add_argument("ids", nargs="*", metavar="ID", help="ID か見出し名")
         p.add_argument("--fix-levels", action="store_true", help="見出しの深さの飛びをつめて、level を親の 1 つ下にする")
+        p.add_argument("--lossless", action="store_true", help="restore で元に戻せる形で出す")
+    elif cmd == "restore":
+        p.add_argument("file", metavar="FILE", help="view --lossless で作った YAML（- で標準入力）")
     elif cmd == "front":
         p.add_argument("file", metavar="FILE", help="Markdown のファイル（- で標準入力）")
         p.add_argument("--set", action="append", metavar="項目=値", help="文字列の項目を追加・更新。値に空白があるときは引用符で囲みます")
@@ -148,7 +163,7 @@ def main(argv=None):
         return 0
     if not argv or argv[0] not in COMMANDS:
         out = sys.stdout if argv and argv[0] in ("-h", "--help") else sys.stderr
-        print(f"使い方: {_prog()} {{toc,view,show,front}} ...", file=out)
+        print(f"使い方: {_prog()} {{toc,view,show,front,restore}} ...", file=out)
         for name, text in COMMANDS.items():
             print(f"  {name:5} {text}", file=out)
         if out is sys.stderr:
@@ -159,7 +174,8 @@ def main(argv=None):
     a = build_parser(cmd).parse_intermixed_args(argv[1:])
     try:
         output.check(a, a.files if cmd == "toc" else [a.file])
-        text = {"toc": cmd_toc, "view": cmd_view, "show": cmd_show, "front": cmd_front}[cmd](a)
+        text = {"toc": cmd_toc, "view": cmd_view, "show": cmd_show, "front": cmd_front,
+                "restore": cmd_restore}[cmd](a)
         if text is not None:
             output.emit(a, text)
         return 0
