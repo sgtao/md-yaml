@@ -22,13 +22,12 @@ md-yaml --version
 利用者が入れると決めたときに使います。[uv](https://docs.astral.sh/uv/) が必要です。
 
 ```sh
-uv tool install https://github.com/sgtao/md-yaml/releases/download/v0.0.3/md_yaml-0.0.3-py3-none-any.whl
+uv tool install https://github.com/sgtao/md-yaml/releases/latest/download/md-yaml.tar.gz
 ```
 
-- 上の URL から取れないときは、`uv tool install git+https://github.com/sgtao/md-yaml@v0.0.3` を使います（git が必要）。
-- 入れずに使うときは、`md-yaml` の代わりに `uvx --from git+https://github.com/sgtao/md-yaml@v0.0.3 md-yaml` と打ちます。これも取得を伴うので、先に利用者に確かめます。
+- 古い版が入っているときは `uv tool upgrade md-yaml` を使います。版が上がらなければ、上の命令をもう一度実行します。
+- 入れずに使うときは、`md-yaml` の代わりに `uvx --refresh --from https://github.com/sgtao/md-yaml/releases/latest/download/md-yaml.tar.gz md-yaml` と打ちます。これも取得を伴うので、先に利用者に確かめます。
 - PyPI には公開していません。名前だけの `uv tool install md-yaml` や `uvx md-yaml` は使いません（同じ名前の別のものが入るおそれがあります）。
-- 古い版が入っているときは、上の命令で入れ直します。
 
 ## 手順
 

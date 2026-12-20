@@ -9,16 +9,16 @@ Markdown の見出し構成を YAML で見て、節を ID か見出し名で抜�
 
 ## 入れ方と起動
 
-[uv](https://docs.astral.sh/uv/) があれば、リポジトリを取得せずに入れられます。次のどちらかを実行すると、`md-yaml` コマンドが使えるようになります。
+[uv](https://docs.astral.sh/uv/) があれば、リポジトリを取得せずに、最新のリリースを入れられます。
 
 ```bash
-uv tool install https://github.com/sgtao/md-yaml/releases/download/v0.0.3/md_yaml-0.0.3-py3-none-any.whl   # リリースの wheel から
-uv tool install git+https://github.com/sgtao/md-yaml@v0.0.3                                                # タグから（git が必要）
+uv tool install https://github.com/sgtao/md-yaml/releases/latest/download/md-yaml.tar.gz
 ```
 
-- 入れずに使うときは、`uvx --from git+https://github.com/sgtao/md-yaml@v0.0.3 md-yaml --help` のように起動します。
+- 新しい版にするときは `uv tool upgrade md-yaml` を実行します。
+- 入れずに使うときは `uvx --refresh --from https://github.com/sgtao/md-yaml/releases/latest/download/md-yaml.tar.gz md-yaml --help` のように起動します。`--refresh` がないと、前に取得した版のまま動くことがあります。
+- 版を固定するときは、[Releases](https://github.com/sgtao/md-yaml/releases) にある版の入った wheel の URL を指定します。
 - PyPI には公開していないので、`uv tool install md-yaml` のように名前だけでは入りません。
-- URL とタグには版が入っています。別の版にするときは、版を書き換えて、同じ命令をもう一度実行します。
 - 入れた後に `md-yaml` が見つからないときは、`uv tool update-shell` を実行して、端末を開き直します。
 - 消すときは `uv tool uninstall md-yaml` を実行します。
 
