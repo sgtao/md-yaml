@@ -5,7 +5,6 @@
 import json
 import os
 import re
-import shlex
 import shutil
 import subprocess
 import sys
@@ -15,7 +14,6 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, ".."))
 SRC = os.path.join(ROOT, "src")
-TOOL = os.path.join(ROOT, "md-yaml.py")
 sys.path.insert(0, HERE)
 
 from test_help import MEMO, OTHER  # noqa: E402
@@ -29,6 +27,9 @@ SKILL_RULES = [
     "名前だけの `uv tool install md-yaml` や `uvx md-yaml` は使わない",
     "入れる・取得するコマンドは、利用者に確かめてから実行する",
     "restore の戻し先に元のファイルを指定しない",
+    "`-y` は、作り直してよい出力先だけに付ける",
+    "`-y` を足さず、利用者に確かめる",
+    "`front` の `-i` は、先に写しで試してから書く",
 ]
 # --prompt に入れる決まり
 PROMPT_RULES = [
@@ -78,7 +79,7 @@ CARRIED = [
     ("prompt", "改行コードは元のまま"),
     ("prompt", "拡張子が .md でないファイルは"),
     ("prompt", "文字列と文字列の一覧だけ扱う"),
-    ("prompt", "-i は写しで試してから書く"),
+    ("prompt", "写しで試してから書く"),
     ("prompt", "--fix-levels で深さの飛びをつめる"),
     ("prompt", "body: |2+"),
     ("prompt", "heading は直さない"),
@@ -86,6 +87,23 @@ CARRIED = [
     ("prompt", "0 は成功、1 は失敗"),
     ("skill", "上書きしてよいかを確かめる"),
     ("skill", "restore の戻し先に元のファイルを指定しない"),
+    ("skill", "python3 /path/to/md-yaml/md-yaml.py"),
+    ("skill", "版が上がらなければ、上の命令をもう一度実行する"),
+    ("skill", "`-y` を足さず、利用者に確かめる"),
+    ("prompt", "本文を読む前に、まず"),
+    ("prompt", "節があるかどうかも、この一覧で確かめる"),
+    ("prompt", "複数の節は、指定した順に並ぶ"),
+    ("prompt", "区切り線（---）も、元のまま出る"),
+    ("prompt", "-o はすでにあるファイルを聞かずに断り"),
+    ("prompt", "結果は > ではなく -o・-a で書く"),
+    ("prompt", "同じ名前の節が 2 つ以上あるときだけ ID を使う"),
+    ("prompt", "深さがそろわないことがある"),
+    ("prompt", "通常の view の出力は戻せない"),
+    ("prompt", "|2+ の行は変えない"),
+    ("prompt", "入れ子（sections の位置）も合わせる"),
+    ("prompt", "元の文書に上書きすると、ほかの内容がなくなる"),
+    ("prompt", "printf '\\n---\\n\\n' >> joined.md"),
+    ("prompt", "読めない"),
 ]
 
 
@@ -155,9 +173,7 @@ class Prompt(unittest.TestCase):
         self.assertEqual(missing(broken, PROMPT_RULES), [PROMPT_RULES[0]])
 
     def test_each_command_help_is_named(self):
-        self.assertIn(f"{CALL} <コマンド> --help", self.text)
-        for cmd in COMMANDS:
-            self.assertIn(f"{cmd}", self.text)
+        self.assertIn(f"{CALL} <コマンド> --help を読む（{'・'.join(COMMANDS)}）", self.text)
 
     def test_examples_run_on_the_sample(self):
         examples = [x[2:] for x in self.text.splitlines() if x.startswith("  " + CALL + " ")]
@@ -223,8 +239,9 @@ class Skill(unittest.TestCase):
         self.assertEqual(missing(self.text, SKILL_RULES), [])
 
     def test_removed_rule_is_caught(self):
-        broken = self.text.replace(SKILL_RULES[0], "")
-        self.assertEqual(missing(broken, SKILL_RULES), [SKILL_RULES[0]])
+        for rule in SKILL_RULES:
+            with self.subTest(rule=rule):
+                self.assertEqual(missing(self.text.replace(rule, ""), SKILL_RULES), [rule])
 
 
 class Plugin(unittest.TestCase):
@@ -240,6 +257,10 @@ class Plugin(unittest.TestCase):
         entry = self.market["plugins"][0]
         self.assertEqual((entry["name"], entry["source"]), ("md-yaml", "./"))
         self.assertEqual(self.plugin["version"], re.search(r'^version = "(.+)"', read("pyproject.toml"), re.M).group(1))
+
+    def test_changelog_starts_with_its_title(self):
+        # 版の節を表題より前に書くと、ここで不合格になる
+        self.assertTrue(read("CHANGELOG.md").startswith("# CHANGELOG\n"))
 
     def test_validate_passes_and_catches_a_broken_source(self):
         if shutil.which("claude") is None:

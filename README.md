@@ -189,7 +189,7 @@ bash scripts/install.sh --zip                    # Claude.ai などに上げる 
 
 Claude Code では、`/plugin` でもスキルを入れられます。このリポジトリは、プラグインとマーケットプレイスを兼ねています。Claude Code の中で、次の 2 つを順に打ちます。
 
-```bash
+```
 /plugin marketplace add sgtao/md-yaml
 /plugin install md-yaml@md-yaml
 ```

@@ -9,24 +9,28 @@ description: Markdown の見出し構成を調べ、必要な節だけを原文�
 
 ## 始める
 
-1. `md-yaml --version` で版を確かめる。0.0.5 より古い、または `--prompt` がないときは、利用者に `uv tool upgrade md-yaml` を示して、上げてよいかを聞く。断られたら、入っている版で続ける。
+1. `md-yaml --version` で版を確かめる。版が出ない、0.0.5 より古い、または `--prompt` がない（終了コード 2 で使い方が出る）ときは、利用者に `uv tool upgrade md-yaml` を示して、上げてよいかを聞く。断られたら、`md-yaml <コマンド> --help` を読んで、入っている版で続ける。
 2. `md-yaml --prompt` を実行して、出た手順に従う。
 3. 使うコマンドは、初めて使う前に `md-yaml <コマンド> --help` を読む（toc・view・show・front・restore）。
 
-コマンドがないときは、勝手に入れずに、入れ方を示して利用者に確かめる。
+コマンドがないときは、勝手に入れずに、下の入れ方を示して利用者に確かめる。md-yaml のフォルダが手元にあれば、`python3 /path/to/md-yaml/md-yaml.py` で同じことができる。
 
 ## 入れ方（利用者が決めたときだけ）
+
+[uv](https://docs.astral.sh/uv/) が必要。
 
 ```sh
 uv tool install https://github.com/sgtao/md-yaml/releases/latest/download/md-yaml.tar.gz
 ```
 
+- 版が上がらなければ、上の命令をもう一度実行する。
 - PyPI には公開していない。名前だけの `uv tool install md-yaml` や `uvx md-yaml` は使わない（同じ名前の別のものが入るおそれがある）。
 - 入れずに使うときは `uvx --isolated --refresh --from <上の URL> md-yaml` と打つ。取得を伴うので、先に利用者に確かめる。
 
 ## 安全の決まり
 
 - 利用者のファイルに書く前に、上書きしてよいかを確かめる。`-y` は、作り直してよい出力先だけに付ける。
+- 出力先があって止まったからといって `-y` を足さず、利用者に確かめる。
 - 入れる・取得するコマンドは、利用者に確かめてから実行する。
 - restore の戻し先に元のファイルを指定しない。別の名前に書いて、違いを確かめてから置き換える。
 - `front` の `-i` は、先に写しで試してから書く。
