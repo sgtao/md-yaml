@@ -43,6 +43,7 @@ python3 md-yaml.py front FILE [--set 項目=値]... [--set-list 項目=a,b]... [
 python3 md-yaml.py view FILE [ID...] --lossless     # 元に戻せる形の YAML
 python3 md-yaml.py restore FILE.yaml                # その YAML から Markdown を作る
 python3 md-yaml.py --help
+python3 md-yaml.py --prompt                       # LLM 向けの使い方（手順と注意）
 python3 md-yaml.py --version                        # 版を出す（-V も同じ）
 ```
 
@@ -54,7 +55,7 @@ python3 md-yaml.py show FILE 節 -o OUT -y   # 聞かずに上書きする
 python3 md-yaml.py show FILE 節 -a OUT      # OUT の最後に足す。なければ新しく作る
 ```
 
-全体の `--help` に「調べる → 抜き出す → 結合する」の流れがあり、各コマンドの `--help`（例：`show --help`）に使用例があります。
+手順と注意は `md-yaml --prompt`（LLM 向けの使い方）に、各コマンドの使い方と使用例は `<コマンド> --help`（例：`show --help`）にあります。
 
 - **節**は、ID（`h2@0003` の形）か、見出し名の完全一致で指定します。
 - **ID** は `h<深さ>@<通し番号 4 桁>` です。通し番号は、ファイルの先頭からの見出しの順です。ファイルを直すと変わるので、抜き出す前に `toc` で確かめます。深さが実際の見出しと違う ID は「ない節」になります。
@@ -78,20 +79,20 @@ h1@0001 md-yaml (L1)
   h2@0002 必要なもの (L6)
   h2@0003 入れ方と起動 (L10)
   h2@0004 使い方 (L36)
-  h2@0005 使用例 (L69)
-    h3@0006 見出しの一覧を見る (L73)
-    h3@0007 1 つの節を抜き出す (L97)
-    h3@0008 先頭から 1 つの節の手前まで出す (L106)
-    h3@0009 節を YAML で見る (L116)
-    h3@0010 front matter を足した結果を確かめる (L140)
-    h3@0011 節を組み合わせて 1 つのファイルにする (L161)
-  h2@0012 LLM に頼むとき (L171)
-  h2@0013 決まり (L209)
-  h2@0014 終了コード (L224)
-  h2@0015 検査 (L232)
-  h2@0016 制限 (L245)
-  h2@0017 ライブラリとして使う (L255)
-  h2@0018 ライセンス (L275)
+  h2@0005 使用例 (L70)
+    h3@0006 見出しの一覧を見る (L74)
+    h3@0007 1 つの節を抜き出す (L98)
+    h3@0008 先頭から 1 つの節の手前まで出す (L108)
+    h3@0009 節を YAML で見る (L119)
+    h3@0010 front matter を足した結果を確かめる (L143)
+    h3@0011 節を組み合わせて 1 つのファイルにする (L164)
+  h2@0012 LLM に頼むとき (L174)
+  h2@0013 決まり (L227)
+  h2@0014 終了コード (L242)
+  h2@0015 検査 (L250)
+  h2@0016 制限 (L263)
+  h2@0017 ライブラリとして使う (L273)
+  h2@0018 ライセンス (L293)
 ```
 
 ### 1 つの節を抜き出す
@@ -101,6 +102,7 @@ $ python3 md-yaml.py show README.md 必要なもの
 ## 必要なもの
 
 - Python 3.9 以上。標準ライブラリだけで動きます（実行に追加のパッケージは要りません）。
+
 ```
 
 ### 先頭から 1 つの節の手前まで出す
@@ -111,6 +113,7 @@ $ python3 md-yaml.py show README.md --until 必要なもの
 
 Markdown の見出し構成を YAML で見て、節を ID か見出し名で抜き出し、front matter を追加・編集し、YAML を直して Markdown に戻す小さな道具です。
 本体は `src/md_yaml/` の Python パッケージで、`md-yaml.py` はその入口です。変更の履歴は [CHANGELOG.md](CHANGELOG.md) にあります。
+
 ```
 
 ### 節を YAML で見る
@@ -124,7 +127,7 @@ sections:
   - id: "h2@0016"
     level: 2
     title: "制限"
-    line: 245
+    line: 263
     lines: 9
     chars: 670
     body: |2-
@@ -183,6 +186,21 @@ bash scripts/install.sh --zip                    # Claude.ai などに上げる 
 ```
 
 入るのは `SKILL.md` だけです。`md-yaml` コマンドは、[入れ方と起動](#入れ方と起動) の手順で別に入れます。ほかの指定は `bash scripts/install.sh --help` で分かります。
+
+Claude Code では、`/plugin` でもスキルを入れられます。このリポジトリは、プラグインとマーケットプレイスを兼ねています。Claude Code の中で、次の 2 つを順に打ちます。
+
+```bash
+/plugin marketplace add sgtao/md-yaml
+/plugin install md-yaml@md-yaml
+```
+
+端末から打つときは、`claude plugin marketplace add sgtao/md-yaml` と `claude plugin install md-yaml@md-yaml` です。
+
+- 入るのはスキルだけです。`md-yaml` コマンドは別に入れます（[入れ方と起動](#入れ方と起動) の手順）。
+- 入ったスキルの呼び名は `/md-yaml:md-yaml` です（プラグイン名：スキル名）。
+- `install.sh` で `~/.claude/skills/md-yaml` に入れてあると、同じスキルが二重に読み込まれます。どちらか一方にしてください（`bash scripts/install.sh --uninstall` で消せます）。
+- 版は `.claude-plugin/plugin.json` の `version` で決まります。版を上げるまで、利用者には新しいスキルが届きません。
+- 命令の形は、[Claude Code のプラグインの文書](https://code.claude.com/docs/en/plugins/install.md) で確かめました。
 
 依頼文には、対象のファイル、取り出す節、出力先を書きます。節の名前が分からないときは、欲しい内容を書けば、LLM が `toc` で探します。
 

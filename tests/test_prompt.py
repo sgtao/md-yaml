@@ -53,6 +53,88 @@ def run_tool(args, cwd=None):
     return subprocess.run([sys.executable, "-m", "md_yaml", *args], capture_output=True, env=env, cwd=cwd)
 
 
+# 0.0.4 の SKILL.md の命令と注意の移し先（条件 3）。どれも、移し先の文に入っていること。
+CARRIED = [
+    ("prompt", "--version で版を確かめる"),
+    ("prompt", "0.0.5 より古い"),
+    ("prompt", "uv tool upgrade md-yaml を利用者に示し"),
+    ("skill", "uv tool install https://github.com/sgtao/md-yaml/releases/latest/download/md-yaml.tar.gz"),
+    ("skill", "名前だけの `uv tool install md-yaml` や `uvx md-yaml` は使わない"),
+    ("skill", "uvx --isolated --refresh"),
+    ("skill", "入れる・取得するコマンドは、利用者に確かめてから実行する"),
+    ("prompt", "ID 見出し名 (L行番号)"),
+    ("prompt", "ファイルは複数渡せる"),
+    ("prompt", "ID か見出し名（完全一致）"),
+    ("prompt", "--until 節 は、先頭から節の手前まで"),
+    ("prompt", "子の節は 2 回出る"),
+    ("prompt", "区切り線（---）や空行は自動で入らない"),
+    ("prompt", "set -eu"),
+    ("prompt", "つなぎ目の空行を確かめる"),
+    ("prompt", "-y は、作り直してよい出力先だけに付ける"),
+    ("prompt", "-y を足さず、利用者に確かめる"),
+    ("prompt", "出力先のフォルダは作られない"),
+    ("prompt", "シェルの > は、出力先に入力と同じファイル名を書くと、中身が消えます。"),
+    ("prompt", "下線の見出し（Setext 形式）は対象外"),
+    ("prompt", "改行コードは元のまま"),
+    ("prompt", "拡張子が .md でないファイルは"),
+    ("prompt", "文字列と文字列の一覧だけ扱う"),
+    ("prompt", "-i は写しで試してから書く"),
+    ("prompt", "--fix-levels で深さの飛びをつめる"),
+    ("prompt", "body: |2+"),
+    ("prompt", "heading は直さない"),
+    ("prompt", "summary など新しい項目は足せない"),
+    ("prompt", "0 は成功、1 は失敗"),
+    ("skill", "上書きしてよいかを確かめる"),
+    ("skill", "restore の戻し先に元のファイルを指定しない"),
+]
+
+
+def carried_missing(prompt_text, skill_text):
+    """移し先に無い項目の一覧。空なら、すべて移っている。"""
+    where = {"prompt": prompt_text, "skill": skill_text}
+    return [(w, p) for w, p in CARRIED if p not in where[w]]
+
+
+class CarriedOver(unittest.TestCase):
+    def test_every_instruction_has_a_new_place(self):
+        prompt = run_tool(["--prompt"]).stdout.decode("utf-8")
+        skill = read("skills", "md-yaml", "SKILL.md")
+        self.assertEqual(carried_missing(prompt, skill), [])
+
+    def test_a_missing_place_is_caught(self):
+        prompt = run_tool(["--prompt"]).stdout.decode("utf-8")
+        skill = read("skills", "md-yaml", "SKILL.md")
+        broken = prompt.replace("子の節は 2 回出る", "")
+        self.assertEqual(carried_missing(broken, skill), [("prompt", "子の節は 2 回出る")])
+
+
+class ReadmePlugin(unittest.TestCase):
+    """README の /plugin の例（条件 8）。命令の名前は、2 つの設定ファイルと一致すること。"""
+
+    def setUp(self):
+        self.readme = read("README.md")
+        with open(os.path.join(ROOT, ".claude-plugin", "plugin.json"), encoding="utf-8") as f:
+            name = json.load(f)["name"]
+        with open(os.path.join(ROOT, ".claude-plugin", "marketplace.json"), encoding="utf-8") as f:
+            market = json.load(f)["name"]
+        self.required = [
+            f"/plugin marketplace add sgtao/{market}",
+            f"/plugin install {name}@{market}",
+            f"claude plugin marketplace add sgtao/{market}",
+            f"claude plugin install {name}@{market}",
+            f"/{name}:{name}",
+            "コマンドは別に入れ",
+            "二重に読み込まれ",
+        ]
+
+    def test_commands_and_names_are_in_the_readme(self):
+        self.assertEqual(missing(self.readme, self.required), [])
+
+    def test_removed_command_is_caught(self):
+        broken = self.readme.replace(self.required[1], "")
+        self.assertEqual(missing(broken, self.required), [self.required[1]])
+
+
 class Prompt(unittest.TestCase):
     def setUp(self):
         p = run_tool(["--prompt"])

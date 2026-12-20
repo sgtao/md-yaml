@@ -2,6 +2,8 @@
 
 - `--prompt`（LLM 向けの使い方）を追加。`SKILL.md` と `--help` は、手順を `--prompt` に移して短くした。
 - `.claude-plugin/`（`/plugin marketplace add sgtao/md-yaml` で入れられるように）を追加。
+- `--help` は短くした（全体は手順を載せず、`--prompt` に移した）。コマンドの出力（toc・view・show・front・restore）は変えていない。
+- README に `/plugin` の入れ方を追加。`install.sh` で入れたスキルと二重に読み込まれるときの対処も書いた。
 
 # CHANGELOG
 
