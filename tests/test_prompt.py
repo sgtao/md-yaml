@@ -286,6 +286,23 @@ class Prompt(unittest.TestCase):
                 p = subprocess.run(["sh", "-e", "-c", command], cwd=work, capture_output=True, env=env)
                 self.assertEqual((p.returncode, p.stderr), (0, b""), command)
 
+    def test_examples_run_in_order_in_one_folder(self):
+        """例を上から順に 1 つのフォルダで実行しても、出力先がぶつかって止まらない。"""
+        lines = [x[2:] for x in self.text.splitlines() if x.startswith("  " + CALL + " ") or x.startswith("  cp ")]
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        os.mkdir(os.path.join(d, "bin"))
+        for name, text in (("memo.md", MEMO), ("other.md", OTHER)):
+            with open(os.path.join(d, name), "w", encoding="utf-8") as f:
+                f.write(text)
+        shim = os.path.join(d, "bin", "md-yaml")
+        with open(shim, "w", encoding="utf-8") as f:
+            f.write('#!/bin/sh\nexec "%s" -m md_yaml "$@"\n' % sys.executable)
+        os.chmod(shim, 0o755)
+        env = dict(os.environ, PATH=os.path.join(d, "bin") + os.pathsep + os.environ["PATH"], PYTHONPATH=SRC)
+        p = subprocess.run(["sh", "-e", "-c", "\n".join(lines)], cwd=d, capture_output=True, env=env)
+        self.assertEqual((p.returncode, p.stderr.decode("utf-8", "replace")), (0, ""))
+
 
 class Help(unittest.TestCase):
     """--help の行数（COLUMNS=80 で数える）。コマンドごとは 40 行、全体は 15 行まで。"""

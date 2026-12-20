@@ -21,9 +21,15 @@ def _check_library_key(key):
         raise UsageFail(f"項目名が使えない: {key!r}")
 
 
+# YAML が文字列以外（真偽・数・null・日付など）に読む書き方。meta の項目名では使わない
+NOT_A_NAME = re.compile(r"(?i)y|n|yes|no|true|false|on|off|null|~|<<|=|[\d+.-].*")
+
+
 def _check_item(key, value):
-    """set の項目名と値（文字列か文字列の list）の検査。front のライブラリの検査と同じ決まり。"""
+    """set の項目名と値（文字列か文字列の list）の検査。front のライブラリの検査に、名前の決まりを足す。"""
     _check_library_key(key)
+    if NOT_A_NAME.fullmatch(key):
+        raise UsageFail(f"項目名が使えない: {key!r}（YAML が真偽・数・null・日付などと読む名前）")
     if any(SURROGATE.search(x) for x in (value if isinstance(value, list) else [value])):
         raise UsageFail(f"項目 {key} の値は、UTF-8 で書ける文字列で渡す")
 

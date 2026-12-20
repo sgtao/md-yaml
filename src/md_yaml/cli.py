@@ -105,6 +105,10 @@ def _item_args(a):
         sets.append((key, value.split(",") if value != "" else []))
     for key, value in sets:
         _check_item(key, value)
+    names = [key for key, _ in sets]
+    for key in dict.fromkeys(names):
+        if names.count(key) > 1:
+            raise UsageFail(f"同じ項目を --set・--set-list に 2 回指定した: {key}")
     unsets = list(dict.fromkeys(a.unset or []))
     for key in unsets:
         _check_library_key(key)
@@ -127,7 +131,10 @@ def cmd_set(a):
     data = sys.stdin.buffer.read() if a.file == "-" else read_bytes(a.file)
     bom, lines = decode(data, a.file)
     if not (sets or unsets):
-        return show_items("".join(lines), a.section, a.file)
+        shown = show_items("".join(lines), a.section, a.file)
+        if not shown:
+            print(f"md-yaml: 注意: {a.section} に項目がない", file=sys.stderr)
+        return shown
     result = edit_items("".join(lines), a.section, sets, unsets, a.file)
     if not a.inplace:
         return ("\ufeff" if bom else "") + result

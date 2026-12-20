@@ -66,7 +66,9 @@ class Reader:
                 self.fail(f"知らない項目: {key}")
             if key in found:
                 self.fail(f"同じ項目が 2 回: {key}")
-            if key == "meta" and value is None:
+            if key == "meta":
+                if value is not None:
+                    self.fail("meta の下に項目を書く（meta: の右には何も書かない）")
                 found[key] = self.meta(indent + 2, mark)
                 continue
             found[key] = self.value(key, value, indent)

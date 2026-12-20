@@ -58,6 +58,7 @@ PROMPT = """md-yaml の使い方（LLM 向け）。使う前に読む。
 - 節を足すには level・title・body を持つ項目を sections に並べる。
 - 本文に # の見出し行を書き足さない。要約などの項目は set で meta: の下に足す。
   meta: の外に知らない項目を書くと、理由と行番号を出して止まる。
+  meta: を手で書くときは、値を "..." か ["...", "..."] の形にし、項目名は文字から始める。
 - 節を指定して出した YAML は、選んだ節だけ。元の文書に上書きすると、ほかの内容がなくなる。
 - restore の戻し先に元のファイルを指定しない。元の内容が置き換わるので、別の名前に書いて、
   違いを利用者に確かめてから置き換える。
@@ -73,7 +74,7 @@ PROMPT = """md-yaml の使い方（LLM 向け）。使う前に読む。
   {p} show other.md 補足 -a joined.md
   cp memo.md memo-copy.md && {p} front memo-copy.md --set title=議事録 --set-list tags=会議,記録 -i
   {p} view memo.md --lossless -o memo.yaml && {p} restore memo.yaml -o memo-new.md
-  {p} view memo.md --lossless -o memo.yaml && {p} set memo.yaml 概要 --set summary=要約 --set-list keywords=会議 -i
+  {p} view memo.md --lossless -o m2.yaml && {p} set m2.yaml 概要 --set summary=要約 --set-list keywords=会議 -i
 """
 
 

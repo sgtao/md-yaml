@@ -184,7 +184,9 @@ class ListAndUnset(Base):
                          after_title(YAML, "h2@0003", ["        meta:", '          b: "2"', '          c: "3"']))
 
     def test_without_options_shows_the_items(self):
-        self.assertEqual(self.run_tool("set", "m.yaml", "手順"), (0, "", ""))
+        code, out, err = self.run_tool("set", "m.yaml", "手順")
+        self.assertEqual((code, out), (0, ""))
+        self.assertIn("項目がない", err)  # 何も出ない理由を、標準エラーで知らせる
         self.run_tool("set", "m.yaml", "手順", "--set", "summary=要約", "--set-list", "keywords=a,b", "-i")
         before = self.read("m.yaml")
         self.assertEqual(self.run_tool("set", "m.yaml", "h2@0003"),
@@ -279,6 +281,17 @@ class Refused(Base):
         self.refused(["m.yaml", "手順", "--unset", "a b", "-i"], 2, "項目名が使えない")
         self.refused(["m.yaml", "手順", "--set", "novalue", "-i"], 2, "項目=値")
         self.refused(["m.yaml", "手順", "--set", "a=1", "-i", "-o", "x.yaml"], 2, "-i")
+        self.refused(["m.yaml", "手順", "--set-list", "k=a", "--set", "k=b", "-i"], 2, "2 回")
+        self.refused(["m.yaml", "手順", "--set", "k=a", "--set", "k=b", "-i"], 2, "2 回")
+
+    def test_names_that_yaml_reads_as_other_types_are_refused(self):
+        for name in ("1", "true", "Yes", "NO", "on", "null", "~", "0x1F", "<<", "-a", ".5", ".inf", "2026-01-02",
+                     "1e3", "1_000", "12:30", "="):
+            with self.subTest(name=name):
+                self.refused(["m.yaml", "手順", f"--set={name}=v", "-i"], 2, "項目名が使えない")
+        for name in ("keywords", "日本語", "a1", "x-y", "summary_2", "v1.0"):
+            with self.subTest(ok=name):
+                self.assertEqual(self.run_tool("set", "m.yaml", "手順", "--set", f"{name}=v", "-i"), (0, "", ""))
         self.refused(["m.yaml", "手順", "--set", "a=1", "-a", "other.yaml"], 2, "set では -a を使えない")
         self.refused(["-", "手順", "--set", "a=1", "-i"], 2, "標準入力")
 
@@ -290,6 +303,11 @@ class Refused(Base):
         for added, word in (
                 (["        meta:", "          summary: 引用符なし"], "meta の値"),
                 (["        meta:", "          summary: 1"], "meta の値"),
+                (["        meta: {}"], "meta の下"),
+                (["        meta: []"], "meta の下"),
+                (['        meta: ""'], "meta の下"),
+                (["        meta: abc"], "meta の下"),
+                (["        meta:  # 注"], "meta の下"),
                 (["        meta:", '          k: ["a", 1]'], "meta の値"),
                 (["        meta:", '          k: {"a": "b"}'], "meta の値"),
                 (["        meta:", "          - a"], "項目名: 値"),
