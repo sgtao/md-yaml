@@ -82,12 +82,12 @@ h1@0001 md-yaml (L1)
     h3@0010 front matter を足した結果を確かめる (L134)
     h3@0011 節を組み合わせて 1 つのファイルにする (L155)
   h2@0012 LLM に頼むとき (L165)
-  h2@0013 決まり (L191)
-  h2@0014 終了コード (L205)
-  h2@0015 検査 (L213)
-  h2@0016 制限 (L226)
-  h2@0017 ライブラリとして使う (L234)
-  h2@0018 ライセンス (L254)
+  h2@0013 決まり (L203)
+  h2@0014 終了コード (L217)
+  h2@0015 検査 (L225)
+  h2@0016 制限 (L238)
+  h2@0017 ライブラリとして使う (L246)
+  h2@0018 ライセンス (L266)
 ```
 
 ### 1 つの節を抜き出す
@@ -120,7 +120,7 @@ sections:
   - id: "h2@0016"
     level: 2
     title: "制限"
-    line: 226
+    line: 238
     lines: 7
     chars: 414
     body: |2-
@@ -164,7 +164,19 @@ python3 md-yaml.py show README.md --until 必要なもの -o summary.md &&
 
 ## LLM に頼むとき
 
-[skills/md-yaml/SKILL.md](skills/md-yaml/SKILL.md) は、LLM に md-yaml の使い方を伝える文書です。Claude Code では、使うプロジェクトの `.claude/skills/` に `skills/md-yaml` をフォルダごと写すと読み込まれます。ほかの LLM では、`SKILL.md` の中身を依頼文と一緒に渡します。
+[skills/md-yaml/SKILL.md](skills/md-yaml/SKILL.md) は、LLM に md-yaml の使い方を伝える文書です。スキルを読める道具では、このリポジトリを手元に置いて、`scripts/install.sh` でスキルのフォルダに入れます。ほかの LLM では、`SKILL.md` の中身を依頼文と一緒に渡します。
+
+```bash
+bash scripts/install.sh --dry-run                # 何も書かずに、配置先を確かめる
+bash scripts/install.sh                          # Claude Code の ~/.claude/skills に入れる
+bash scripts/install.sh --target all             # claude・agents・antigravity の配置先に入れる
+bash scripts/install.sh --target copilot         # GitHub Copilot の ~/.copilot/skills に入れる
+bash scripts/install.sh --scope project --project-dir /path/to/app   # プロジェクトの中に入れる
+bash scripts/install.sh --uninstall              # 消す（入れたときと同じ --target・--scope を付ける）
+bash scripts/install.sh --zip                    # Claude.ai などに上げる md-yaml.zip を dist/ に作る
+```
+
+入るのは `SKILL.md` だけです。`md-yaml` コマンドは、[入れ方と起動](#入れ方と起動) の手順で別に入れます。ほかの指定は `bash scripts/install.sh --help` で分かります。
 
 依頼文には、対象のファイル、取り出す節、出力先を書きます。節の名前が分からないときは、欲しい内容を書けば、LLM が `toc` で探します。
 
@@ -221,7 +233,7 @@ python3 -m unittest discover -s tests
 - `tests/test_md_yaml_speed.py` は、1 MB の見本で各コマンドが 2 秒以内に終わるかを確かめます。
 - `tests/test_readme.py` は、この README の使用例の出力が、実際の出力と同じかを確かめます。
 - `tests/test_api.py` は公開 API、`tests/test_help.py` は `--help` の使用例、`tests/test_yaml_safety.py` は特殊な文字と複数行の値（`ruby` がなければ一部を飛ばします）を確かめます。
-- `tests/test_output.py` は `-o`・`-a`・`-y`、`tests/test_levels_version.py` は `--fix-levels` と版、`tests/test_skill.py` は `SKILL.md` の命令の例を確かめます。
+- `tests/test_output.py` は `-o`・`-a`・`-y`、`tests/test_levels_version.py` は `--fix-levels` と版、`tests/test_skill.py` は `SKILL.md` の命令の例、`tests/test_install.py` は `scripts/install.sh` を確かめます。
 
 ## 制限
 
