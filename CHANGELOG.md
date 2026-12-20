@@ -1,3 +1,8 @@
+## 0.0.5
+
+- `--prompt`（LLM 向けの使い方）を追加。`SKILL.md` と `--help` は、手順を `--prompt` に移して短くした。
+- `.claude-plugin/`（`/plugin marketplace add sgtao/md-yaml` で入れられるように）を追加。
+
 # CHANGELOG
 
 ## 0.0.4 - 2026-12-20

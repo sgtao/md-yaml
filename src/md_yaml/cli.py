@@ -1,13 +1,13 @@
 """引数、ヘルプ、各コマンド。標準出力と標準エラーに書くのは、ここと output.py だけ。"""
-import argparse
 import os
-import re
 import sys
 
 from . import __version__, output
 from .document import Fail, UsageFail, decode, find, load, parse, read_bytes, toc_lines
 from .frontmatter import _front_print_only, _split_set, apply_sets
-from .helptext import DESCRIPTIONS, EXAMPLES, FLOW
+from .args import COMMANDS, build_parser, call, prog
+from .helptext import top_help
+from .prompttext import prompt_text
 from .restore import restore
 from .viewer import fixed_level, lossless_yaml, node_yaml, q, scalar_or_block, show, strip_blank
 from .yamltext import indent_after_breaks
@@ -106,73 +106,19 @@ def cmd_restore(a):
     return text
 
 
-COMMANDS = {
-    "toc": "ID 付きの見出し一覧を出す",
-    "view": "front matter と見出しの入れ子を YAML で出す（ID で節だけ指定可）",
-    "show": "節の Markdown を、そのまま出す",
-    "front": "front matter を見る、項目を追加・編集する（-i で書き込む）",
-    "restore": "view --lossless の YAML から Markdown に戻す",
-}
-
-
-def _prog():
-    """使い方の行に出す名前。md-yaml.py で起動したときだけ、その名前にする。"""
-    name = os.path.basename(sys.argv[0])
-    return name if name == "md-yaml.py" else "md-yaml"
-
-
-def _call():
-    """使用例に書く、起動した呼び方。md-yaml.py は、打ったパスのまま出す。"""
-    if _prog() != "md-yaml.py":
-        return _prog()
-    path = sys.argv[0]
-    if re.search(r"[^\w@%+=:,./-]", path, re.ASCII):
-        path = "'" + path.replace("'", "'\"'\"'") + "'"
-    return f"python3 {path}"
-
-
-def build_parser(cmd):
-    """サブコマンドの引数の定義と、ヘルプを作る。"""
-    p = argparse.ArgumentParser(
-        prog=f"{_prog()} {cmd}", formatter_class=argparse.RawDescriptionHelpFormatter,
-        description=f"{COMMANDS[cmd]}\n\n{DESCRIPTIONS[cmd]}", epilog=EXAMPLES[cmd].format(p=_call()))
-    if cmd == "toc":
-        p.add_argument("files", nargs="+", metavar="FILE", help="Markdown のファイル")
-    elif cmd == "view":
-        p.add_argument("file", metavar="FILE", help="Markdown のファイル")
-        p.add_argument("ids", nargs="*", metavar="ID", help="ID か見出し名")
-        p.add_argument("--fix-levels", action="store_true", help="見出しの深さの飛びをつめて、level を親の 1 つ下にする")
-        p.add_argument("--lossless", action="store_true", help="restore で元に戻せる形で出す")
-    elif cmd == "restore":
-        p.add_argument("file", metavar="FILE", help="view --lossless で作った YAML（- で標準入力）")
-    elif cmd == "front":
-        p.add_argument("file", metavar="FILE", help="Markdown のファイル（- で標準入力）")
-        p.add_argument("--set", action="append", metavar="項目=値", help="文字列の項目を追加・更新。値に空白があるときは引用符で囲みます")
-        p.add_argument("--set-list", action="append", metavar="項目=a,b", help="文字列の一覧の項目。要素に , は含められません")
-        p.add_argument("-i", dest="inplace", action="store_true", help="ファイルに書き込む")
-    else:
-        p.add_argument("file", metavar="FILE", help="Markdown のファイル")
-        p.add_argument("names", nargs="*", metavar="節", help="ID か見出し名。指定の順に出る")
-        p.add_argument("--until", metavar="節", help="先頭からこの節の手前まで")
-    output.add_options(p)
-    return p
-
-
 def main(argv=None):
     """コマンドを実行して、終了コードを返す。"""
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv and argv[0] in ("--version", "-V"):
         print(f"md-yaml {__version__}")
         return 0
-    if not argv or argv[0] not in COMMANDS:
-        out = sys.stdout if argv and argv[0] in ("-h", "--help") else sys.stderr
-        print(f"使い方: {_prog()} {{toc,view,show,front,restore}} ...", file=out)
-        for name, text in COMMANDS.items():
-            print(f"  {name:5} {text}", file=out)
-        if out is sys.stderr:
-            return 2
-        print(FLOW.format(p=_call()), end="")
+    if argv and argv[0] == "--prompt":
+        print(prompt_text(call()), end="")
         return 0
+    if not argv or argv[0] not in COMMANDS:
+        helpful = bool(argv) and argv[0] in ("-h", "--help")
+        print(top_help(prog(), call()), end="", file=sys.stdout if helpful else sys.stderr)
+        return 0 if helpful else 2
     cmd = argv[0]
     a = build_parser(cmd).parse_intermixed_args(argv[1:])
     try:

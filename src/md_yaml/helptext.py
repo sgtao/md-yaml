@@ -4,32 +4,24 @@
 {p} は、起動した呼び方に置き換わります。
 """
 
-# 全体の --help の、コマンドの一覧の後に出す
-FLOW = """
-流れ: 調べる → 抜き出す → 結合する
+# 全体の --help（コマンドの一覧と、ほかの案内だけ）。手順は --prompt に出す
+TOP = """使い方: {prog} {toc,view,show,front,restore} ...
+  toc      ID 付きの見出し一覧を出す
+  view     front matter と見出しの入れ子を YAML で出す
+  show     節の Markdown を、そのまま出す
+  front    front matter を見る、書き換える（-i で書き込む）
+  restore  view --lossless の YAML から Markdown に戻す
 
-1. 調べる：見出しと ID を見て、どの節を使うかを決める
-  # 見出しの一覧（ID と行番号）
-  {p} toc memo.md
-  # front matter と本文も、YAML でまとめて見る
-  {p} view memo.md
-
-2. 抜き出す：節を ID か見出し名で指定して、そのまま取り出す
-  {p} show memo.md 概要
-
-3. 結合する：抜き出した節を、並べて 1 つのファイルにする
-  # 同じファイルの節は、指定の順に並ぶ
-  {p} show memo.md まとめ 概要 -o joined.md
-  # 別のファイルの節は -a で最後に足す（どちらかが失敗すると、終了コードが 0 以外になる）
-  {p} show memo.md 概要 -o joined.md && {p} show other.md 補足 -a joined.md
-
--o と -a は、どのコマンドでも使えます。どちらもなければ標準出力に出します。
--o は、ファイルがすでにあると、上書きするかを聞きます（-y で聞かずに上書き）。
-スクリプトの中など端末でないときは、聞かずに書かずに止まります（終了コード 1）。
-シェルの > は、出力先に入力と同じファイル名を書くと、中身が消えます。-o と -a は、入力と同じファイルを断ります。
-
-各コマンドの使い方は「{p} <コマンド> --help」で、版は「{p} --version」で見られます。
+{p} --prompt   LLM 向けの使い方（手順と注意）
+{p} --version  版を出す
+各コマンドの使い方は「{p} <コマンド> --help」で見る（-o・-a・-y もそこに書いてある）
 """
+
+
+def top_help(prog, call):
+    """全体の --help の文。prog は起動名、call は起動した呼び方。"""
+    return TOP.replace("{prog}", prog).replace("{p}", call)
+
 
 # 各コマンドの --help の、引数の説明の前に出す
 DESCRIPTIONS = {

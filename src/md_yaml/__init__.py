@@ -12,7 +12,7 @@ from .document import Doc, MdYamlError, load, toc_lines
 from .frontmatter import set_front
 from .viewer import show
 
-__version__ = "0.0.4"
+__version__ = "0.0.5"
 __all__ = ["load", "toc", "show", "set_front", "MdYamlError"]
 
 

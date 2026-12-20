@@ -1,0 +1,12 @@
+{
+  "name": "md-yaml",
+  "owner": {"name": "sgtao"},
+  "description": "md-yaml のスキルを入れるためのマーケットプレイス",
+  "plugins": [
+    {
+      "name": "md-yaml",
+      "source": "./",
+      "description": "Markdown の節を調べて、抜き出して、結合する（md-yaml コマンドを使う）"
+    }
+  ]
+}

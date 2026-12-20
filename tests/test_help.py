@@ -62,19 +62,14 @@ class Help(unittest.TestCase):
                     out += f.read()
         return out
 
-    def test_flow_in_top_help(self):
+    def test_top_help_is_short_and_points_to_prompt(self):
         for start, prog in STARTS:
             for flag in ("--help", "-h"):
                 text = help_text(start, [flag])
-                self.assertIn("流れ: 調べる → 抜き出す → 結合する", text)
-                steps = [text.index(x) for x in ("1. 調べる", "2. 抜き出す", "3. 結合する")]
-                self.assertEqual(steps, sorted(steps))
-            found = examples(help_text(start, ["--help"]), "流れ:")
-            self.assertGreaterEqual(len(found), 3, found)
-            for command in found:
-                with self.subTest(prog=prog, command=command):
-                    self.assertIn(prog + " ", command)
-                    self.sh(command, start, prog)
+                self.assertLessEqual(len(text.splitlines()), 15, text)
+                self.assertNotIn("流れ", text)
+                self.assertIn("--prompt", text)
+                self.assertIn("各コマンドの使い方は「", text)
 
     def test_each_command_has_two_examples_that_run(self):
         for start, prog in STARTS:
@@ -91,19 +86,6 @@ class Help(unittest.TestCase):
                         if " -i" in command:
                             self.assertIn('title: "議事録"', out, "書き込まれていない")
 
-    def test_joined_file_holds_both_sections(self):
-        """結合の例は、選んだ節が 1 つのファイルに入る。片方が失敗すれば、終了コードで分かる。"""
-        found = [c for c in examples(help_text([TOOL], ["--help"]), "流れ:") if "joined.md" in c]
-        self.assertEqual(len(found), 2, found)
-        out = self.sh(found[0], [TOOL], CALL)
-        self.assertLess(out.index("結びの文"), out.index("目的の文"))
-        both = next(c for c in found if "other.md" in c)
-        out = self.sh(both, [TOOL], CALL)
-        self.assertIn("目的の文", out)
-        self.assertIn("補足の文", out)
-        for name in ("概要", "補足"):
-            self.sh(both.replace(name, "無い節"), [TOOL], CALL, code=1)
-
     def test_help_explains_the_pitfalls(self):
         texts = {
             "toc": ["下線の見出し（Setext 形式）は対象外", "ファイルを直すと ID は変わる"],
@@ -115,7 +97,6 @@ class Help(unittest.TestCase):
             for phrase in needed:
                 with self.subTest(cmd=cmd, phrase=phrase):
                     self.assertIn(phrase.replace(" ", ""), text.replace(" ", ""))
-        self.assertIn("同じファイル名を書くと、中身が消えます", help_text([TOOL], ["--help"]))
         d = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, d)
         path = os.path.join(d, "memo.md")
